@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" formatted="false">Digit.</string>
+    <string name="settings" formatted="false">Settings</string>
+    <string name="materials" formatted="false">Materials</string>
+    <string name="floating_keypad" formatted="false">Floating Keypad</string>
+    <string name="sound_effects" formatted="false">Sound &amp; Foley</string>
+    <string name="volume" formatted="false">Volume</string>
+    <string name="app_icon" formatted="false">App Icon</string>
+    <string name="copy_diagnostics" formatted="false">Copy Diagnostics</string>
+    <string name="copied" formatted="false">Copied</string>
+    <string name="history_title" formatted="false">History</string>
+    <string name="history_empty" formatted="false">No calculations yet.\nEvaluate an expression to start your tape.</string>
+    <string name="pinned_label" formatted="false">Pinned</string>
+    <string name="recent_label" formatted="false">Recent</string>
+    <string name="clear_unpinned" formatted="false">Clear</string>
+    <string name="tilt_parallax" formatted="false">3D Tilt Parallax</string>
+    <string name="live_preview" formatted="false">Live Preview</string>
+    <string name="scientific_drawer" formatted="false">Scientific &amp; Edit Tools</string>
+    <string name="haptics_title" formatted="false">Haptic Feel</string>
+    <string name="software_update" formatted="false">Updates</string>
+    <string name="check_for_updates" formatted="false">Check for Updates</string>
+    <string name="auto_check_updates" formatted="false">Auto-check on launch</string>
+    <string name="github_repo_label" formatted="false">GitHub repository (owner/repo)</string>
+</resources>
