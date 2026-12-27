@@ -48,8 +48,13 @@ object CalcNumberFormatter {
     private fun formatScientific(value: BigDecimal, decSep: Char): String {
         val sign = if (value.signum() < 0) "−" else ""
         val abs = value.abs()
-        val exponent = abs.precision() - abs.scale() - 1
-        val mantissa = abs.scaleByPowerOfTen(-exponent).setScale(6, RoundingMode.HALF_UP).stripTrailingZeros()
+        var exponent = abs.precision() - abs.scale() - 1
+        var mantissa = abs.scaleByPowerOfTen(-exponent).setScale(6, RoundingMode.HALF_UP)
+        if (mantissa >= BigDecimal.TEN) {
+            mantissa = mantissa.divide(BigDecimal.TEN)
+            exponent += 1
+        }
+        mantissa = mantissa.stripTrailingZeros()
         val eStr = if (exponent < 0) "−${-exponent}" else exponent.toString()
         return "${sign}${mantissa.toPlainString().replace('.', decSep)}E${eStr}"
     }

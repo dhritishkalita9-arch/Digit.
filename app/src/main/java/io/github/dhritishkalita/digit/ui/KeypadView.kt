@@ -164,38 +164,38 @@ fun KeypadView(
         Spacer(Modifier.height(if (compactHeight) 2.dp else 6.dp))
 
         KeyRow(gap) {
-            DigitKey("C", null, material.primaryText.copy(alpha = 0.84f), keyBg, keyBorder, keyH, 32.sp, "Clear", { onClear(view) }, { onClearHistory(view) }, Modifier.weight(1f))
-            DigitKey("%", null, material.primaryText.copy(alpha = 0.84f), keyBg, keyBorder, keyH, 24.sp, "Percent", { onPercent(view) }, null, Modifier.weight(1f))
-            DigitKey(null, CalcIcons.Backspace, material.primaryText.copy(alpha = 0.84f), keyBg, keyBorder, keyH, 24.sp, "Backspace", { onBackspace(view) }, { onClear(view) }, Modifier.weight(1f))
-            DigitKey("÷", null, opFg, opBg, keyBorder, keyH, 36.sp, "Divide", { onOperator("÷", view) }, null, Modifier.weight(1f))
+            DigitKey("C", null, material.primaryText.copy(alpha = 0.84f), keyBg, keyBorder, keyH, 28.sp, "Clear", { onClear(view) }, { onClearHistory(view) }, Modifier.weight(1f))
+            DigitKey("%", null, material.primaryText.copy(alpha = 0.84f), keyBg, keyBorder, keyH, 22.sp, "Percent", { onPercent(view) }, null, Modifier.weight(1f))
+            DigitKey(null, CalcIcons.Backspace, material.primaryText.copy(alpha = 0.84f), keyBg, keyBorder, keyH, 22.sp, "Backspace", { onBackspace(view) }, { onClear(view) }, Modifier.weight(1f))
+            DigitKey("÷", null, opFg, opBg, keyBorder, keyH, 32.sp, "Divide", { onOperator("÷", view) }, null, Modifier.weight(1f))
         }
         Spacer(Modifier.height(gap))
         KeyRow(gap) {
-            DigitKey("7", null, material.primaryText, keyBg, keyBorder, keyH, 35.sp, "7", { onDigit("7", view) }, null, Modifier.weight(1f))
-            DigitKey("8", null, material.primaryText, keyBg, keyBorder, keyH, 35.sp, "8", { onDigit("8", view) }, null, Modifier.weight(1f))
-            DigitKey("9", null, material.primaryText, keyBg, keyBorder, keyH, 35.sp, "9", { onDigit("9", view) }, null, Modifier.weight(1f))
-            DigitKey("×", null, opFg, opBg, keyBorder, keyH, 36.sp, "Multiply", { onOperator("×", view) }, null, Modifier.weight(1f))
+            DigitKey("7", null, material.primaryText, keyBg, keyBorder, keyH, 30.sp, "7", { onDigit("7", view) }, null, Modifier.weight(1f))
+            DigitKey("8", null, material.primaryText, keyBg, keyBorder, keyH, 30.sp, "8", { onDigit("8", view) }, null, Modifier.weight(1f))
+            DigitKey("9", null, material.primaryText, keyBg, keyBorder, keyH, 30.sp, "9", { onDigit("9", view) }, null, Modifier.weight(1f))
+            DigitKey("×", null, opFg, opBg, keyBorder, keyH, 32.sp, "Multiply", { onOperator("×", view) }, null, Modifier.weight(1f))
         }
         Spacer(Modifier.height(gap))
         KeyRow(gap) {
-            DigitKey("4", null, material.primaryText, keyBg, keyBorder, keyH, 35.sp, "4", { onDigit("4", view) }, null, Modifier.weight(1f))
-            DigitKey("5", null, material.primaryText, keyBg, keyBorder, keyH, 35.sp, "5", { onDigit("5", view) }, null, Modifier.weight(1f))
-            DigitKey("6", null, material.primaryText, keyBg, keyBorder, keyH, 35.sp, "6", { onDigit("6", view) }, null, Modifier.weight(1f))
-            DigitKey("−", null, opFg, opBg, keyBorder, keyH, 36.sp, "Subtract", { onOperator("−", view) }, null, Modifier.weight(1f))
+            DigitKey("4", null, material.primaryText, keyBg, keyBorder, keyH, 30.sp, "4", { onDigit("4", view) }, null, Modifier.weight(1f))
+            DigitKey("5", null, material.primaryText, keyBg, keyBorder, keyH, 30.sp, "5", { onDigit("5", view) }, null, Modifier.weight(1f))
+            DigitKey("6", null, material.primaryText, keyBg, keyBorder, keyH, 30.sp, "6", { onDigit("6", view) }, null, Modifier.weight(1f))
+            DigitKey("−", null, opFg, opBg, keyBorder, keyH, 32.sp, "Subtract", { onOperator("−", view) }, null, Modifier.weight(1f))
         }
         Spacer(Modifier.height(gap))
         KeyRow(gap) {
-            DigitKey("1", null, material.primaryText, keyBg, keyBorder, keyH, 35.sp, "1", { onDigit("1", view) }, null, Modifier.weight(1f))
-            DigitKey("2", null, material.primaryText, keyBg, keyBorder, keyH, 35.sp, "2", { onDigit("2", view) }, null, Modifier.weight(1f))
-            DigitKey("3", null, material.primaryText, keyBg, keyBorder, keyH, 35.sp, "3", { onDigit("3", view) }, null, Modifier.weight(1f))
-            DigitKey("+", null, opFg, opBg, keyBorder, keyH, 36.sp, "Add", { onOperator("+", view) }, null, Modifier.weight(1f))
+            DigitKey("1", null, material.primaryText, keyBg, keyBorder, keyH, 30.sp, "1", { onDigit("1", view) }, null, Modifier.weight(1f))
+            DigitKey("2", null, material.primaryText, keyBg, keyBorder, keyH, 30.sp, "2", { onDigit("2", view) }, null, Modifier.weight(1f))
+            DigitKey("3", null, material.primaryText, keyBg, keyBorder, keyH, 30.sp, "3", { onDigit("3", view) }, null, Modifier.weight(1f))
+            DigitKey("+", null, opFg, opBg, keyBorder, keyH, 32.sp, "Add", { onOperator("+", view) }, null, Modifier.weight(1f))
         }
         Spacer(Modifier.height(gap))
         KeyRow(gap) {
-            DigitKey("0", null, material.primaryText, keyBg, keyBorder, keyH, 35.sp, "0", { onDigit("0", view) }, null, Modifier.weight(1f))
-            DigitKey(".", null, material.primaryText, keyBg, keyBorder, keyH, 36.sp, "Decimal", { onDecimal(view) }, null, Modifier.weight(1f))
-            DigitKey("+/−", null, material.primaryText, keyBg, keyBorder, keyH, 26.sp, "Plus minus", { onNegate(view) }, null, Modifier.weight(1f))
-            DigitKey("=", null, eqFg, eqBg, Color.Transparent, keyH, 38.sp, "Equals", { onEquals(view) }, null, Modifier.weight(1f))
+            DigitKey("0", null, material.primaryText, keyBg, keyBorder, keyH, 30.sp, "0", { onDigit("0", view) }, null, Modifier.weight(1f))
+            DigitKey(".", null, material.primaryText, keyBg, keyBorder, keyH, 32.sp, "Decimal", { onDecimal(view) }, null, Modifier.weight(1f))
+            DigitKey("+/−", null, material.primaryText, keyBg, keyBorder, keyH, 21.sp, "Plus minus", { onNegate(view) }, null, Modifier.weight(1f))
+            DigitKey("=", null, eqFg, eqBg, Color.Transparent, keyH, 34.sp, "Equals", { onEquals(view) }, null, Modifier.weight(1f))
         }
     }
 }
@@ -246,7 +246,7 @@ private fun DigitKey(
                 fontWeight = if (isMonoOp) FontWeight.ExtraBold else FontWeight.Bold,
                 fontSize = fontSize,
                 color = color,
-                letterSpacing = 0.4.sp
+                letterSpacing = 0.0.sp
             )
         } else if (icon != null) {
             Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(25.dp))

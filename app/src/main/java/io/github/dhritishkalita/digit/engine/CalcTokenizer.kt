@@ -26,7 +26,7 @@ object CalcTokenizer {
                         when {
                             c.isDigit() -> { sb.append(c); i++ }
                             c == decimalSep || (c == '.' && decimalSep != ',') -> {
-                                if (seenDecimal) break
+                                if (seenDecimal) throw CalcMathException(MathErrorCode.SYNTAX_ERROR, "Invalid number")
                                 seenDecimal = true
                                 sb.append('.')
                                 i++

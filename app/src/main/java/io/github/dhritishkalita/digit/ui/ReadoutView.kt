@@ -134,8 +134,7 @@ fun ReadoutView(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(34.dp)
-                .combinedClickable(interactionSource = null, indication = null, onClick = {}, onLongClick = onCopy),
+                .height(34.dp),
             contentAlignment = Alignment.Center
         ) {
             Row(
@@ -148,8 +147,8 @@ fun ReadoutView(
                     style = TextStyle(
                         fontFamily = DigitFonts.Display,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 23.sp,
-                        letterSpacing = 0.8.sp,
+                        fontSize = 20.sp,
+                        letterSpacing = 0.2.sp,
                         color = onBg.copy(alpha = if (justEvaluated) 0.74f else 0.94f)
                     ),
                     maxLines = 1,

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -22,7 +23,6 @@ import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,7 +53,7 @@ fun HistoryLedger(
     modifier: Modifier = Modifier
 ) {
     val isDark = material.isDarkBackdrop
-    val bg = if (isDark) Color(0xFA101218) else Color(0xFAF7F6F3)
+    val bg = if (isDark) Color(0xFF101218) else Color(0xFFF7F6F3)
     val cardBg = if (isDark) Color(0xFF1C202A) else Color(0xFFECEAE4)
     val primary = if (isDark) Color(0xFFF3F6FB) else Color(0xFF1A1C22)
     val secondary = primary.copy(alpha = 0.62f)
@@ -64,7 +64,7 @@ fun HistoryLedger(
     val pinned = items.filter { it.pinned }
     val recent = items.filterNot { it.pinned }
 
-    Column(modifier = modifier.fillMaxSize().background(bg).padding(horizontal = 16.dp, vertical = 14.dp)) {
+    Column(modifier = modifier.fillMaxSize().background(bg).safeDrawingPadding().padding(horizontal = 16.dp, vertical = 14.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.history_title), fontFamily = DigitFonts.Display, fontWeight = FontWeight.Bold, fontSize = 26.sp, color = primary)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -107,8 +107,14 @@ fun HistoryLedger(
                         Text(stringResource(R.string.recent_label).uppercase(), fontFamily = DigitFonts.Mono, fontWeight = FontWeight.ExtraBold, fontSize = 10.sp, letterSpacing = 1.4.sp, color = secondary)
                     }
                     items(recent, key = { "r_${it.id}" }) { row ->
-                        val ds = rememberSwipeToDismissBoxState()
-                        LaunchedEffect(ds.currentValue) { if (ds.currentValue != SwipeToDismissBoxValue.Settled) onDelete(row.id) }
+                        val ds = rememberSwipeToDismissBoxState(
+                            confirmValueChange = { value ->
+                                if (value != SwipeToDismissBoxValue.Settled) {
+                                    onDelete(row.id)
+                                    true
+                                } else false
+                            }
+                        )
                         SwipeToDismissBox(
                             state = ds,
                             backgroundContent = {

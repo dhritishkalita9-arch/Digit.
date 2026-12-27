@@ -24,14 +24,24 @@ class Digit3DView(
     private var lastY = 0f
     private var lastDetentDeg = 0f
     private var dragged = false
+    private var overlayCovered = false
+
+    fun setOverlayCovered(covered: Boolean) {
+        if (overlayCovered == covered) return
+        overlayCovered = covered
+        renderMode = if (covered) RENDERMODE_WHEN_DIRTY else RENDERMODE_CONTINUOUSLY
+        if (!covered) requestRender()
+    }
 
     private val detector = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
         override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+            if (dragged) return false
             renderer.triggerBounce(0.28f)
             onTapCopy()
             return true
         }
         override fun onLongPress(e: MotionEvent) {
+            if (dragged) return
             renderer.triggerShake()
             onTapCopy()
         }

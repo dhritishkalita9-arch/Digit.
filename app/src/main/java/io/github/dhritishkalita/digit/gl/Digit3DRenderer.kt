@@ -4,6 +4,7 @@ import android.content.Context
 import android.opengl.GLES30
 import android.opengl.GLSurfaceView
 import android.opengl.Matrix
+import android.util.Log
 import io.github.dhritishkalita.digit.data.DigitMaterial
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -31,6 +32,7 @@ class Digit3DRenderer(
 ) : GLSurfaceView.Renderer {
 
     private val meshLoader = MeshLoader(context.applicationContext)
+    private val density = context.resources.displayMetrics.density.coerceIn(1f, 4f)
 
     @Volatile private var requestedMaterial: DigitMaterial = initialMaterial
     private var activeMaterial: DigitMaterial = initialMaterial
@@ -87,7 +89,7 @@ class Digit3DRenderer(
     private var uBgMode = 0; private var uBgTime = 0; private var uBgColor = 0
     private var uBgTilt = 0; private var uBgCenter = 0
     private var uEdgeMvp = 0; private var uEdgeColor = 0
-    private var uPartMvp = 0; private var uPartAlpha = 0
+    private var uPartMvp = 0; private var uPartPointScale = 0
 
     private class Spark {
         var x = 0f; var y = 0f; var z = 0f
@@ -97,7 +99,7 @@ class Digit3DRenderer(
     }
 
     private val sparks = Array(64) { Spark() }
-    private val sparkFloats = FloatArray(64 * 6)
+    private val sparkFloats = FloatArray(64 * 7)
     private val sparkBuf: FloatBuffer = ByteBuffer.allocateDirect(sparkFloats.size * 4)
         .order(ByteOrder.nativeOrder()).asFloatBuffer()
 
@@ -174,7 +176,7 @@ class Digit3DRenderer(
         uEdgeColor = GLES30.glGetUniformLocation(edgeProg, "uColor")
 
         uPartMvp = GLES30.glGetUniformLocation(particleProg, "uMvp")
-        uPartAlpha = GLES30.glGetUniformLocation(particleProg, "uAlpha")
+        uPartPointScale = GLES30.glGetUniformLocation(particleProg, "uPointScale")
 
         initQuad()
         initParticles()
@@ -266,14 +268,25 @@ class Digit3DRenderer(
         val yawOffset = (1f - swapTime) * (1f - swapTime) * 30f + (1f - entranceTime) * (1f - entranceTime) * 14f
 
         val text = sanitize(displayText)
-        val gap = 0.36f
+        val gap = 0.28f
         var totalW = 0f
         val widths = FloatArray(text.length)
+        val visible = BooleanArray(text.length)
         for (i in text.indices) {
-            val w = if (text[i] == ' ') 1.2f else glyphFor(text[i])?.width ?: 2.4f
+            val ch = text[i]
+            val m = if (ch == ' ') null else glyphFor(ch)
+            val isVis = ch == ' ' || m != null
+            visible[i] = isVis
+            val w = when {
+                ch == ' ' -> 1.2f
+                m != null -> m.width
+                else -> 0f
+            }
             widths[i] = w
-            totalW += w + if (i < text.lastIndex) gap else 0f
+            if (isVis) totalW += w
         }
+        val visCount = visible.count { it }
+        if (visCount > 1) totalW += gap * (visCount - 1)
 
         val halfW = camZ * tan(Math.toRadians((fov * 0.5f).toDouble())).toFloat() * aspect
         val halfH = camZ * tan(Math.toRadians((fov * 0.5f).toDouble())).toFloat()
@@ -301,6 +314,7 @@ class Digit3DRenderer(
         val isWire = mode == 10 || mode == 16
         var cursorX = -totalW * 0.5f
         for (i in text.indices) {
+            if (!visible[i]) continue
             val ch = text[i]
             val w = widths[i]
             val cx = cursorX + w * 0.5f
@@ -363,26 +377,26 @@ class Digit3DRenderer(
 
     private fun drawSparks(dt: Float) {
         var alive = 0
-        var maxAlpha = 0f
         for (s in sparks) {
             if (s.life <= 0f) continue
             s.life -= dt
             if (s.life <= 0f) continue
             s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt; s.vy -= 6.8f * dt
-            maxAlpha = max(maxAlpha, (s.life / s.maxLife).coerceIn(0f, 1f))
-            val o = alive * 6
+            val alpha = (s.life / s.maxLife).coerceIn(0f, 1f)
+            val o = alive * 7
             sparkFloats[o] = s.x; sparkFloats[o + 1] = s.y; sparkFloats[o + 2] = s.z
             sparkFloats[o + 3] = s.r; sparkFloats[o + 4] = s.g; sparkFloats[o + 5] = s.b
+            sparkFloats[o + 6] = alpha
             alive++
         }
         if (alive == 0) return
-        sparkBuf.clear(); sparkBuf.put(sparkFloats, 0, alive * 6); sparkBuf.flip()
+        sparkBuf.clear(); sparkBuf.put(sparkFloats, 0, alive * 7); sparkBuf.flip()
         GLES30.glUseProgram(particleProg)
         GLES30.glUniformMatrix4fv(uPartMvp, 1, false, vp, 0)
-        GLES30.glUniform1f(uPartAlpha, maxAlpha)
+        GLES30.glUniform1f(uPartPointScale, density)
         GLES30.glBindVertexArray(particleVao)
         GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, particleVbo)
-        GLES30.glBufferSubData(GLES30.GL_ARRAY_BUFFER, 0, alive * 6 * 4, sparkBuf)
+        GLES30.glBufferSubData(GLES30.GL_ARRAY_BUFFER, 0, alive * 7 * 4, sparkBuf)
         GLES30.glDrawArrays(GLES30.GL_POINTS, 0, alive)
         GLES30.glBindVertexArray(0)
     }
@@ -439,22 +453,40 @@ class Digit3DRenderer(
         GLES30.glBindVertexArray(particleVao)
         GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, particleVbo)
         GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER, sparkFloats.size * 4, null, GLES30.GL_DYNAMIC_DRAW)
-        GLES30.glEnableVertexAttribArray(0); GLES30.glVertexAttribPointer(0, 3, GLES30.GL_FLOAT, false, 24, 0)
-        GLES30.glEnableVertexAttribArray(1); GLES30.glVertexAttribPointer(1, 3, GLES30.GL_FLOAT, false, 24, 12)
+        GLES30.glEnableVertexAttribArray(0); GLES30.glVertexAttribPointer(0, 3, GLES30.GL_FLOAT, false, 28, 0)
+        GLES30.glEnableVertexAttribArray(1); GLES30.glVertexAttribPointer(1, 3, GLES30.GL_FLOAT, false, 28, 12)
+        GLES30.glEnableVertexAttribArray(2); GLES30.glVertexAttribPointer(2, 1, GLES30.GL_FLOAT, false, 28, 24)
         GLES30.glBindVertexArray(0)
     }
 
     private fun link(vSrc: String, fSrc: String): Int {
         val v = compile(GLES30.GL_VERTEX_SHADER, vSrc)
         val f = compile(GLES30.GL_FRAGMENT_SHADER, fSrc)
-        return GLES30.glCreateProgram().also {
-            GLES30.glAttachShader(it, v); GLES30.glAttachShader(it, f); GLES30.glLinkProgram(it)
-            GLES30.glDeleteShader(v); GLES30.glDeleteShader(f)
+        val prog = GLES30.glCreateProgram()
+        GLES30.glAttachShader(prog, v)
+        GLES30.glAttachShader(prog, f)
+        GLES30.glLinkProgram(prog)
+        val status = IntArray(1)
+        GLES30.glGetProgramiv(prog, GLES30.GL_LINK_STATUS, status, 0)
+        if (status[0] == 0) {
+            Log.e("DigitGL", "Program link failed: ${GLES30.glGetProgramInfoLog(prog)}")
         }
+        GLES30.glDeleteShader(v)
+        GLES30.glDeleteShader(f)
+        return prog
     }
 
-    private fun compile(type: Int, src: String): Int =
-        GLES30.glCreateShader(type).also { GLES30.glShaderSource(it, src); GLES30.glCompileShader(it) }
+    private fun compile(type: Int, src: String): Int {
+        val shader = GLES30.glCreateShader(type)
+        GLES30.glShaderSource(shader, src)
+        GLES30.glCompileShader(shader)
+        val status = IntArray(1)
+        GLES30.glGetShaderiv(shader, GLES30.GL_COMPILE_STATUS, status, 0)
+        if (status[0] == 0) {
+            Log.e("DigitGL", "Shader compile failed ($type): ${GLES30.glGetShaderInfoLog(shader)}")
+        }
+        return shader
+    }
 
     companion object {
         private const val BG_VERT = """#version 300 es
@@ -712,19 +744,22 @@ class Digit3DRenderer(
         private const val PART_VERT = """#version 300 es
             layout(location = 0) in vec3 aPos;
             layout(location = 1) in vec3 aColor;
+            layout(location = 2) in float aAlpha;
             uniform mat4 uMvp;
+            uniform float uPointScale;
             out vec3 vColor;
-            void main() { vColor = aColor; gl_PointSize = 14.0; gl_Position = uMvp * vec4(aPos, 1.0); }
+            out float vAlpha;
+            void main() { vColor = aColor; vAlpha = aAlpha; gl_PointSize = 6.5 * uPointScale; gl_Position = uMvp * vec4(aPos, 1.0); }
         """
         private const val PART_FRAG = """#version 300 es
             precision highp float;
             in vec3 vColor;
-            uniform float uAlpha;
+            in float vAlpha;
             out vec4 fragColor;
             void main() {
                 float d = length(gl_PointCoord - vec2(0.5));
                 if (d > 0.5) discard;
-                fragColor = vec4(vColor, (1.0 - d * 2.0) * uAlpha);
+                fragColor = vec4(vColor, (1.0 - d * 2.0) * vAlpha);
             }
         """
     }

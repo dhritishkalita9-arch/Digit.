@@ -97,7 +97,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val state by viewModel.state.collectAsStateWithLifecycle()
-            val isLight = state.currentMaterial.isLightBackdrop
+            val isLight = state.currentMaterial.isLightBackdrop && !state.showSettings
             LaunchedEffect(isLight) {
                 enableEdgeToEdge(
                     statusBarStyle = if (isLight) SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
@@ -130,21 +130,23 @@ class MainActivity : ComponentActivity() {
                 KeyEvent.KEYCODE_V -> { viewModel.onPaste(); return true }
             }
         }
+        val v = window.decorView
+        val decSep = java.text.DecimalFormatSymbols.getInstance().decimalSeparator
         val ch = ev.unicodeChar.toChar()
         return when {
-            ch in '0'..'9' -> { viewModel.onDigit(ch.toString()); true }
-            ch == '.' || ch == ',' -> { viewModel.onDecimal(); true }
-            ch == '+' -> { viewModel.onOperator("+"); true }
-            ch == '-' -> { viewModel.onOperator("−"); true }
-            ch == '*' || ch == 'x' || ch == 'X' -> { viewModel.onOperator("×"); true }
-            ch == '/' -> { viewModel.onOperator("÷"); true }
-            ch == '^' -> { viewModel.onOperator("^"); true }
-            ch == '%' -> { viewModel.onPercent(); true }
-            ch == '!' -> { viewModel.onInsertToken("!"); true }
-            ch == '(' || ch == ')' -> { viewModel.onInsertToken(ch.toString()); true }
-            keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER || ch == '=' -> { viewModel.onEquals(); true }
-            keyCode == KeyEvent.KEYCODE_DEL -> { viewModel.onBackspace(); true }
-            keyCode == KeyEvent.KEYCODE_ESCAPE -> { viewModel.onClear(); true }
+            ch in '0'..'9' -> { viewModel.onDigit(ch.toString(), v); true }
+            ch == '.' || (ch == ',' && decSep == ',') -> { viewModel.onDecimal(v); true }
+            ch == '+' -> { viewModel.onOperator("+", v); true }
+            ch == '-' -> { viewModel.onOperator("−", v); true }
+            ch == '*' || ch == 'x' || ch == 'X' -> { viewModel.onOperator("×", v); true }
+            ch == '/' -> { viewModel.onOperator("÷", v); true }
+            ch == '^' -> { viewModel.onOperator("^", v); true }
+            ch == '%' -> { viewModel.onPercent(v); true }
+            ch == '!' -> { viewModel.onInsertToken("!", v); true }
+            ch == '(' || ch == ')' -> { viewModel.onInsertToken(ch.toString(), v); true }
+            keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER || ch == '=' -> { viewModel.onEquals(v); true }
+            keyCode == KeyEvent.KEYCODE_DEL -> { viewModel.onBackspace(v); true }
+            keyCode == KeyEvent.KEYCODE_ESCAPE -> { viewModel.onClear(v); true }
             else -> super.onKeyDown(keyCode, ev)
         }
     }
@@ -177,6 +179,8 @@ private fun DigitApp(ui: DigitUiState, vm: DigitViewModel, onBind: (Digit3DView)
     BoxWithConstraints(Modifier.fillMaxSize().background(mat.backgroundColor)) {
         val isTwoPane = maxWidth >= 600.dp
         val isCompactH = maxHeight < 520.dp
+        val overlayCovered = ui.showSettings || (ui.showHistory && !isTwoPane)
+        LaunchedEffect(overlayCovered, glRef) { glRef?.setOverlayCovered(overlayCovered) }
 
         AndroidView(
             modifier = Modifier.fillMaxSize(),
@@ -246,7 +250,7 @@ private fun DigitApp(ui: DigitUiState, vm: DigitViewModel, onBind: (Digit3DView)
             HistoryLedger(
                 mat, ui.history, true, { vm.setShowHistory(false) }, vm::togglePinHistory, vm::deleteHistory,
                 { vm.clearUnpinnedHistory(view) }, vm::restoreHistoryExpression,
-                vm::insertHistoryResult, vm::copyHistoryResult, Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)
+                vm::insertHistoryResult, vm::copyHistoryResult, Modifier.fillMaxSize()
             )
         }
 
@@ -295,8 +299,22 @@ private fun DigitApp(ui: DigitUiState, vm: DigitViewModel, onBind: (Digit3DView)
             modifier = Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(top = 44.dp)
         ) {
             ui.toastMessage?.let { msg ->
-                Box(Modifier.clip(RoundedCornerShape(999.dp)).background(Color(0xE816181F)).padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Row(
+                    Modifier.clip(RoundedCornerShape(999.dp)).background(Color(0xE816181F)).padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                     Text(msg, fontFamily = DigitFonts.Mono, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp, color = Color.White)
+                    if (ui.undoDeleteAvailable) {
+                        Text(
+                            "UNDO",
+                            fontFamily = DigitFonts.Mono,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 11.sp,
+                            color = Color(0xFFFFB200),
+                            modifier = Modifier.clickable { vm.undoDeleteHistory() }
+                        )
+                    }
                 }
             }
         }

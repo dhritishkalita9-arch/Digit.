@@ -3,11 +3,12 @@ package io.github.dhritishkalita.digit.audio
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.SoundPool
+import io.github.dhritishkalita.digit.R
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import kotlin.random.Random
 
-/** Preloads Digit.'s 100% original synthesized tactile mechanical foley sound pools off the main thread. */
+/** Preloads Digit.'s 19 curated CC0 1.0 SoundKit UI Playful sound effects off the main thread using direct R.raw IDs. */
 class SoundEngine(context: Context) {
     private val appContext = context.applicationContext
     private val executor = Executors.newSingleThreadExecutor { r ->
@@ -36,32 +37,27 @@ class SoundEngine(context: Context) {
     }
 
     private fun preloadAll() {
-        val pkg = appContext.packageName
-        val res = appContext.resources
-
-        fun loadPool(key: String, names: List<String>) {
-            val ids = ArrayList<Int>(names.size)
-            for (name in names) {
+        fun loadPool(key: String, resIds: IntArray) {
+            val loaded = ArrayList<Int>(resIds.size)
+            for (resId in resIds) {
                 if (released) return
-                val id = res.getIdentifier(name, "raw", pkg)
-                if (id != 0) {
-                    val sid = soundPool.load(appContext, id, 1)
-                    if (sid != 0) ids.add(sid)
-                }
+                val sid = soundPool.load(appContext, resId, 1)
+                if (sid != 0) loaded.add(sid)
             }
-            if (ids.isNotEmpty()) pools[key] = ids.toIntArray()
+            if (loaded.isNotEmpty()) pools[key] = loaded.toIntArray()
         }
 
-        loadPool("num", (1..16).map { "key_num_$it" })
-        loadPool("op", (1..4).map { "key_op_$it" })
-        loadPool("clear", (1..4).map { "key_clear_$it" })
-        loadPool("del", (1..4).map { "key_del_$it" })
-        loadPool("eq", (1..6).map { "key_eq_$it" })
-        loadPool("edit", (1..4).map { "key_edit_$it" })
-        loadPool("spin_slow", (1..8).map { "spin_slow_$it" })
-        loadPool("spin_fast", (1..6).map { "spin_fast_$it" })
-        loadPool("copy", (1..4).map { "copy_snap_$it" })
-        loadPool("unlock", listOf("unlock_chime"))
+        loadPool("num", intArrayOf(R.raw.pf_num_balloon, R.raw.pf_num_clicky, R.raw.pf_num_bubble))
+        loadPool("op", intArrayOf(R.raw.pf_op_plop, R.raw.pf_op_mouth, R.raw.pf_op_lowbub))
+        loadPool("del", intArrayOf(R.raw.pf_del_cancel, R.raw.pf_del_crumple))
+        loadPool("clear", intArrayOf(R.raw.pf_clear_zip, R.raw.pf_clear_drop))
+        loadPool("eq", intArrayOf(R.raw.pf_eq_sparkle))
+        loadPool("err", intArrayOf(R.raw.pf_err_buzzer, R.raw.pf_err_soft))
+        loadPool("edit", intArrayOf(R.raw.pf_edit_rollover, R.raw.pf_edit_pop))
+        loadPool("spin_slow", intArrayOf(R.raw.pf_spin_rollover))
+        loadPool("spin_fast", intArrayOf(R.raw.pf_spin_mouth, R.raw.pf_spin_rollover))
+        loadPool("copy", intArrayOf(R.raw.pf_copy_ding))
+        loadPool("unlock", intArrayOf(R.raw.pf_unlock_wink))
     }
 
     fun configure(enabled: Boolean, volume: Float) {
@@ -69,16 +65,17 @@ class SoundEngine(context: Context) {
         this.volume = volume.coerceIn(0f, 1f)
     }
 
-    fun playNumber() = play("num", 0.90f, 0.025f)
-    fun playOperator() = play("op", 0.92f, 0.02f)
-    fun playClear() = play("clear", 0.95f)
-    fun playDelete() = play("del", 0.86f, 0.03f)
-    fun playEquals() = play("eq", 1.0f)
-    fun playEdit() = play("edit", 0.78f, 0.02f)
-    fun playCopy() = play("copy", 0.88f)
-    fun playSpinSlow() = play("spin_slow", 0.56f, 0.04f)
-    fun playSpinFast() = play("spin_fast", 0.72f, 0.04f)
-    fun playUnlock() = play("unlock", 1.0f)
+    fun playNumber() = play("num", 0.90f, 0.04f)
+    fun playOperator() = play("op", 0.92f, 0.035f)
+    fun playClear() = play("clear", 0.94f, 0.02f)
+    fun playDelete() = play("del", 0.86f, 0.035f)
+    fun playEquals() = play("eq", 0.96f)
+    fun playError() = play("err", 0.92f)
+    fun playEdit() = play("edit", 0.80f, 0.03f)
+    fun playCopy() = play("copy", 0.90f)
+    fun playSpinSlow() = play("spin_slow", 0.58f, 0.055f)
+    fun playSpinFast() = play("spin_fast", 0.76f, 0.055f)
+    fun playUnlock() = play("unlock", 0.96f)
 
     private fun play(key: String, gain: Float, jitter: Float = 0f) {
         if (!enabled || released || volume <= 0.001f) return

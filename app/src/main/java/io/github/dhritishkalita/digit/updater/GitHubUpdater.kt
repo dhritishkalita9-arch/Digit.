@@ -31,8 +31,19 @@ object UpdateVersionComparator {
         return false
     }
 
+    fun normalizeRepoSlug(raw: String): String {
+        val cleaned = raw.trim()
+            .removePrefix("https://github.com/")
+            .removePrefix("http://github.com/")
+            .removePrefix("github.com/")
+            .trim('/')
+            .removeSuffix(".git")
+            .trim()
+        return cleaned
+    }
+
     fun isValidRepoSlug(slug: String): Boolean {
-        val trimmed = slug.trim()
+        val trimmed = normalizeRepoSlug(slug)
         if (".." in trimmed || '?' in trimmed || '#' in trimmed || '\\' in trimmed) return false
         return REPO_SLUG_REGEX.matches(trimmed)
     }
@@ -77,17 +88,17 @@ sealed interface UpdateCheckResult {
 
 object GitHubUpdater {
     const val DEFAULT_GITHUB_REPO: String = "dhritishkalita9-arch/digit"
-    const val MIN_MANUAL_CHECK_MS: Long = 30_000L
+    const val MIN_MANUAL_CHECK_MS: Long = 5_000L
     const val MIN_AUTO_CHECK_MS: Long = 12L * 60L * 60L * 1000L
     private const val MAX_REDIRECTS = 5
     private const val MAX_APK_BYTES = 120L * 1024L * 1024L
 
     fun getCurrentVersionName(context: Context): String = runCatching {
-        context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "1.0.0"
-    }.getOrDefault("1.0.0")
+        context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "1.0.1"
+    }.getOrDefault("1.0.1")
 
     fun checkLatestRelease(context: Context, repoSlug: String): UpdateCheckResult {
-        val slug = repoSlug.trim().ifEmpty { DEFAULT_GITHUB_REPO }
+        val slug = UpdateVersionComparator.normalizeRepoSlug(repoSlug).ifEmpty { DEFAULT_GITHUB_REPO }
         if (slug.isEmpty()) return UpdateCheckResult.RepoNotConfigured
         if (!UpdateVersionComparator.isValidRepoSlug(slug)) {
             return UpdateCheckResult.Error("Invalid GitHub repo format. Use owner/repo.")
@@ -106,7 +117,7 @@ object GitHubUpdater {
                 setRequestProperty("User-Agent", "Digit-Android/$currentVersion")
             }
             when (val code = conn.responseCode) {
-                404 -> UpdateCheckResult.Error("No public releases found for $slug.")
+                404 -> UpdateCheckResult.Error("No public release found for $slug (repo may be private).")
                 403, 429 -> UpdateCheckResult.Error("GitHub rate limit reached. Try again later.")
                 !in 200..299 -> UpdateCheckResult.Error("GitHub returned HTTP $code.")
                 else -> {
@@ -161,6 +172,7 @@ object GitHubUpdater {
                 connectTimeout = 15_000
                 readTimeout = 30_000
                 setRequestProperty("User-Agent", "Digit-Android/$version")
+                setRequestProperty("Accept-Encoding", "identity")
             }
             val code = conn.responseCode
             if (code in 301..308) {
@@ -211,6 +223,17 @@ object GitHubUpdater {
                 }
             }
             onProgress(1f)
+            // Verify APK integrity (ZIP magic + matching package name) before handing to PackageInstaller
+            val validZip = destFile.length() > 10_000L && destFile.inputStream().use { ins ->
+                val hdr = ByteArray(4)
+                ins.read(hdr) == 4 && hdr[0] == 0x50.toByte() && hdr[1] == 0x4B.toByte() &&
+                    hdr[2] == 0x03.toByte() && hdr[3] == 0x04.toByte()
+            }
+            val pkgInfo = if (validZip) context.packageManager.getPackageArchiveInfo(destFile.absolutePath, 0) else null
+            if (!validZip || pkgInfo == null || pkgInfo.packageName != context.packageName) {
+                destFile.delete()
+                return Result.failure(SecurityException("Downloaded file is not a valid Digit. APK."))
+            }
             Result.success(destFile)
         } catch (e: Exception) {
             destFile.delete()

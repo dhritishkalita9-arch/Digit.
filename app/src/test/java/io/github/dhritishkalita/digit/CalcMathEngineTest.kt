@@ -135,4 +135,9 @@ class CalcMathEngineTest {
     @Test fun chainedOperationsWithNegation() = assertNum("15", "3×(−5)×(−1)")
     @Test fun absFunction() = assertNum("42", "abs(-42)")
     @Test fun overflowGuard() = assertEquals(MathErrorCode.OVERFLOW, evalErr("10^50000"))
+    @Test fun doubleDecimalIsSyntaxError() = assertEquals(MathErrorCode.SYNTAX_ERROR, evalErr("1.2.3"))
+    @Test fun scientificCarryRounding() {
+        val out = evalOk("9.9999999E12")
+        assertEquals("1E13", out.formatted)
+    }
 }

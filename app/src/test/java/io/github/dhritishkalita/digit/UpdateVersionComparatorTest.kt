@@ -32,4 +32,13 @@ class UpdateVersionComparatorTest {
         assertFalse(UpdateVersionComparator.isAllowedDownloadUrl("http://github.com/user/repo/file.apk"))
         assertFalse(UpdateVersionComparator.isAllowedDownloadUrl("https://github.com.evil.test/file.apk"))
     }
+
+    @Test fun normalizesFullGitHubUrls() {
+        assertTrue(UpdateVersionComparator.isValidRepoSlug("https://github.com/dhritishkalita9-arch/digit"))
+        assertTrue(UpdateVersionComparator.isValidRepoSlug("https://github.com/dhritishkalita9-arch/digit.git"))
+        org.junit.jupiter.api.Assertions.assertEquals(
+            "dhritishkalita9-arch/digit",
+            UpdateVersionComparator.normalizeRepoSlug("https://github.com/dhritishkalita9-arch/digit.git/")
+        )
+    }
 }

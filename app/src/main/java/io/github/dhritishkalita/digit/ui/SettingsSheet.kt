@@ -78,7 +78,7 @@ fun SettingsSheet(
 ) {
     val view = LocalView.current
     val mat = uiState.currentMaterial
-    val bg = Color(0xF60B0C10)
+    val bg = Color(0xFF0B0C10)
     val cardBg = Color.White.copy(alpha = 0.065f)
     val border = Color.White.copy(alpha = 0.10f)
     val textPrimary = Color(0xFFF6F7FB)
@@ -104,7 +104,7 @@ fun SettingsSheet(
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column {
-                    Text(stringResource(R.string.settings), fontFamily = DigitFonts.Display, fontWeight = FontWeight.Bold, fontSize = 32.sp, color = textPrimary)
+                    Text(stringResource(R.string.settings), fontFamily = DigitFonts.Display, fontWeight = FontWeight.Bold, fontSize = 28.sp, color = textPrimary)
                     Text("Digit. · v${uiState.appVersion} · Open-Source Clean 3D", fontFamily = DigitFonts.Mono, fontSize = 11.sp, color = textSecondary)
                 }
                 Box(Modifier.size(40.dp).clip(CircleShape).background(cardBg).border(1.dp, border, CircleShape).clickable { onClose() }, contentAlignment = Alignment.Center) {
@@ -128,8 +128,8 @@ fun SettingsSheet(
                 Box(Modifier.width(60.dp).height(92.dp).clip(RoundedCornerShape(12.dp)).border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(12.dp))) {
                     BackdropPreview(mat, Modifier.fillMaxSize())
                     Column(Modifier.fillMaxSize().padding(vertical = 8.dp, horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween) {
-                        Text("5+12%", fontFamily = DigitFonts.Display, fontWeight = FontWeight.Bold, fontSize = 8.sp, color = mat.primaryText.copy(alpha = 0.85f))
-                        Text("12%", fontFamily = DigitFonts.Display, fontWeight = FontWeight.Bold, fontSize = 21.sp, color = mat.previewAccent)
+                        Text("5+12%", fontFamily = DigitFonts.Display, fontWeight = FontWeight.Bold, fontSize = 7.5.sp, color = mat.primaryText.copy(alpha = 0.85f))
+                        Text("12%", fontFamily = DigitFonts.Display, fontWeight = FontWeight.Bold, fontSize = 17.sp, color = mat.previewAccent)
                         MiniDots(mat, 3.5f)
                     }
                 }
@@ -156,7 +156,7 @@ fun SettingsSheet(
 
             SectionHeader("Audio & Haptics", null, textPrimary, accent)
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(cardBg).border(1.dp, border, RoundedCornerShape(16.dp)).padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ToggleRow(stringResource(R.string.sound_effects), "57 synthesized mechanical foley sounds", uiState.soundEnabled, accent, textPrimary, textSecondary, onToggleSound)
+                ToggleRow(stringResource(R.string.sound_effects), "19 CC0 SoundKit UI Playful sounds + bouncy haptics", uiState.soundEnabled, accent, textPrimary, textSecondary, onToggleSound)
                 if (uiState.soundEnabled) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Icon(CalcIcons.VolumeUp, contentDescription = null, tint = textSecondary, modifier = Modifier.size(18.dp))
@@ -234,8 +234,8 @@ private fun ThemePreviewCard(mat: DigitMaterial, selected: Boolean, locked: Bool
                     else if (mat.isNew) Text("NEW", fontFamily = DigitFonts.Mono, fontWeight = FontWeight.ExtraBold, fontSize = 7.sp, color = Color.Black, modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(Color(0xFFC6F135)).padding(horizontal = 4.dp, vertical = 1.dp))
                 }
                 Box(contentAlignment = Alignment.Center) {
-                    Text("12%", fontFamily = DigitFonts.Display, fontWeight = FontWeight.Bold, fontSize = 32.sp, color = Color.Black.copy(alpha = if (mat.isLightBackdrop) 0.16f else 0.35f), modifier = Modifier.padding(start = 2.dp, top = 2.dp))
-                    Text("12%", fontFamily = DigitFonts.Display, fontWeight = FontWeight.Bold, fontSize = 32.sp, color = mat.previewAccent)
+                    Text("12%", fontFamily = DigitFonts.Display, fontWeight = FontWeight.Bold, fontSize = 25.sp, color = Color.Black.copy(alpha = if (mat.isLightBackdrop) 0.16f else 0.35f), modifier = Modifier.padding(start = 2.dp, top = 2.dp))
+                    Text("12%", fontFamily = DigitFonts.Display, fontWeight = FontWeight.Bold, fontSize = 25.sp, color = mat.previewAccent)
                 }
                 MiniDots(mat, 5f)
             }

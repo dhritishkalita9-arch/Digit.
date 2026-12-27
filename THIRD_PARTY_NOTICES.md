@@ -9,15 +9,14 @@
 | Kotlin (`2.0.21`) | JetBrains s.r.o. | Apache 2.0 | https://github.com/JetBrains/kotlin |
 | AndroidX & Jetpack Compose (`BOM 2024.12.01`) | Google / AOSP | Apache 2.0 | https://developer.android.com/jetpack |
 | JUnit Jupiter (`5.11.4`, test only) | JUnit Team | EPL 2.0 | https://junit.org/junit5/ |
-| Antonio (font) | Vernon Adams | SIL OFL 1.1 (`licenses/Antonio-OFL.txt`) | https://github.com/google/fonts |
-| Oswald (3D glyph extrusion source) | Vernon Adams, Kalapi Gajjar, Cyreal | SIL OFL 1.1 (`licenses/Oswald-OFL.txt`) | https://github.com/google/fonts |
-| Plus Jakarta Sans (font) | Tokotype | SIL OFL 1.1 (`licenses/PlusJakartaSans-OFL.txt`) | https://github.com/google/fonts |
-| JetBrains Mono (font) | JetBrains s.r.o. | SIL OFL 1.1 (`licenses/JetBrainsMono-OFL.txt`) | https://github.com/JetBrains/JetBrainsMono |
+| Google Sans Code (UI font & 3D glyph extrusion source) | The Google Sans Code Project Authors | SIL OFL 1.1 (`licenses/GoogleSansCode-OFL.txt`) | https://github.com/googlefonts/googlesans-code |
+
+| SoundKit UI (19 curated Playful `.ogg` clips) | Soundza / Orange Lake, LLC | CC0 1.0 Universal (Public Domain) | https://soundza.com/soundkit/ui · https://github.com/soundza/soundkit |
 
 ## Original Generated Assets
 
-- **3D beveled glyph meshes (`app/src/main/assets/meshes/*.mesh`, `*.edges`):** Generated procedurally via `tools/generate_digit_assets.py` from SIL OFL 1.1 Oswald / Antonio / JetBrains Mono contours.
-- **Tactile mechanical foley audio (`app/src/main/res/raw/*.ogg`):** Synthesized procedurally in Python (`numpy` + `ffmpeg` libvorbis) via `tools/generate_digit_assets.py`.
+- **3D beveled glyph meshes (`app/src/main/assets/meshes/*.mesh`, `*.edges`):** Generated procedurally via `tools/generate_digit_assets.py` from SIL OFL 1.1 Google Sans Code ExtraBold contours.
+- **UI audio (`app/src/main/res/raw/pf_*.ogg`):** 19 curated Playful clips from SoundKit UI (`https://soundza.com/soundkit/ui`), dedicated to the public domain under **CC0 1.0 Universal** (trimmed and encoded to Vorbis `.ogg` for low-latency `SoundPool` playback). Not covered by the MIT repository license where CC0 1.0 already places them in the public domain.
 - **19 GLSL shaders:** Written from scratch in `Digit3DRenderer.kt` with zero external texture files.
 - **App icons (`Sunny Wink` & `Sunny Dark`):** Original Digit. artwork.
 

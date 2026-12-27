@@ -60,6 +60,7 @@ data class DigitUiState(
     val justEvaluated: Boolean = false,
     val errorBanner: String? = null,
     val toastMessage: String? = null,
+    val undoDeleteAvailable: Boolean = false,
     val showSettings: Boolean = false,
     val showHistory: Boolean = false,
     val hasUnlockedToybox: Boolean = false,
@@ -105,7 +106,12 @@ class DigitViewModel(
     private val redoStack = ArrayDeque<Pair<String, Int>>()
     private var overflowIdx = 0
     private var lastEvaluatedInput: String? = null
+    private var lastEvaluatedExpression: String? = null
+    private var lastEvaluatedAngleUnit: AngleUnit? = null
+    private var lastDeletedHistory: HistoryItem? = null
+    private var lastClearedUnpinned: List<HistoryItem>? = null
     private var lastUpdateCheckMs = initial.lastUpdateCheckMs
+    private var lastManualCheckMs = 0L
     private var nextHistoryId = (initial.history.maxOfOrNull { it.id } ?: 0L) + 1L
     private var toastJob: Job? = null
     private var errorJob: Job? = null
@@ -161,7 +167,10 @@ class DigitViewModel(
         state = _state.asStateFlow()
 
         if (initial.autoCheckUpdates && initial.githubRepo.isNotBlank()) {
-            checkForUpdates(manual = false)
+            viewModelScope.launch {
+                delay(1200)
+                checkForUpdates(manual = false)
+            }
         }
     }
 
@@ -197,7 +206,8 @@ class DigitViewModel(
                 isLivePreviewError = preview.second,
                 canUndo = undoStack.isNotEmpty(),
                 canRedo = redoStack.isNotEmpty(),
-                justEvaluated = justEvaluated
+                justEvaluated = justEvaluated,
+                errorBanner = if (sceneOverride == "TOO BIG!") it.errorBanner else null
             )
         }
         persist(includeHistory = false)
@@ -220,8 +230,16 @@ class DigitViewModel(
     private fun extractActiveHeroText(expr: String, preview: Pair<String, Boolean>): String {
         val clean = expr.trim()
         if (clean.isEmpty()) return "0"
+        val negGroup = Regex("""\(−(\d+(?:[.,]\d+)?%?)?\)$""").find(clean)
+        if (negGroup != null) {
+            val inner = negGroup.groupValues[1]
+            return if (inner.isEmpty()) "−" else "−$inner"
+        }
         val split = clean.indexOfLast { it in setOf('+', '−', '-', '×', '*', '÷', '/', '^', '(') }
-        val tail = if (split >= 0 && split < clean.lastIndex) clean.substring(split + 1).trim() else clean
+        var tail = if (split >= 0 && split < clean.lastIndex) clean.substring(split + 1).trim() else clean
+        while (tail.endsWith(')') && tail.count { it == ')' } > tail.count { it == '(' }) {
+            tail = tail.dropLast(1)
+        }
         if (tail.isNotEmpty() && tail.none { it.isLetter() || it == '√' || it == 'π' }) return tail
         if (preview.first.isNotEmpty() && !preview.second) return preview.first.replace(" ", "")
         return tail.ifEmpty { clean }.takeLast(10)
@@ -239,10 +257,7 @@ class DigitViewModel(
     }
 
     fun onDecimal(view: View? = null) {
-        soundEngine.playNumber()
-        hapticEngine.perform(HapticStyle.MICRO_TICK, view)
         val sep = DecimalFormatSymbols.getInstance(Locale.getDefault()).decimalSeparator.toString()
-        pushUndo()
         val s = _state.value
         val base = if (s.justEvaluated) "0" else s.expression
         val pos = if (s.justEvaluated) 1 else s.cursor
@@ -251,7 +266,11 @@ class DigitViewModel(
         val segStart = before.indexOfLast { !it.isDigit() && it != '.' && it != ',' }.let { if (it < 0) 0 else it + 1 }
         val segEndRel = after.indexOfFirst { !it.isDigit() && it != '.' && it != ',' }.let { if (it < 0) after.length else it }
         if ((before.substring(segStart) + after.substring(0, segEndRel)).contains(sep)) return
+        soundEngine.playNumber()
+        hapticEngine.perform(HapticStyle.MICRO_TICK, view)
+        pushUndo()
         val ins = if (before.isEmpty() || !before.last().isDigit()) "0$sep" else sep
+        lastEvaluatedInput = null
         updateExpression(before + ins + after, pos + ins.length)
         bumpPulse()
     }
@@ -289,7 +308,10 @@ class DigitViewModel(
         hapticEngine.perform(HapticStyle.OPERATOR, view)
         pushUndo()
         val s = _state.value
-        updateExpression(s.expression.substring(0, s.cursor) + "%" + s.expression.substring(s.cursor), s.cursor + 1)
+        val base = if (s.justEvaluated) lastEvaluatedInput ?: s.expression else s.expression
+        val pos = if (s.justEvaluated) base.length else s.cursor
+        lastEvaluatedInput = null
+        updateExpression(base.substring(0, pos) + "%" + base.substring(pos), pos + 1)
         bumpPulse()
     }
 
@@ -298,8 +320,11 @@ class DigitViewModel(
         hapticEngine.perform(HapticStyle.MICRO_TICK, view)
         pushUndo()
         val s = _state.value
-        val ch = mathEngine.smartParen(s.expression, s.cursor).toString()
-        updateExpression(s.expression.substring(0, s.cursor) + ch + s.expression.substring(s.cursor), s.cursor + 1)
+        val base = if (s.justEvaluated) "" else s.expression
+        val pos = if (s.justEvaluated) 0 else s.cursor
+        lastEvaluatedInput = null
+        val ch = mathEngine.smartParen(base, pos).toString()
+        updateExpression(base.substring(0, pos) + ch + base.substring(pos), pos + 1)
         bumpPulse()
     }
 
@@ -307,9 +332,56 @@ class DigitViewModel(
         soundEngine.playOperator()
         hapticEngine.perform(HapticStyle.OPERATOR, view)
         pushUndo()
-        val expr = _state.value.expression
-        val toggled = if (expr.isEmpty()) "−" else if (expr.startsWith("−")) expr.removePrefix("−") else "−$expr"
-        updateExpression(toggled, toggled.length)
+        val s = _state.value
+        val base = if (s.justEvaluated) lastEvaluatedInput ?: s.expression else s.expression
+        val pos = if (s.justEvaluated) base.length else s.cursor.coerceIn(0, base.length)
+        lastEvaluatedInput = null
+        if (base.isEmpty()) {
+            updateExpression("−", 1)
+            bumpPulse()
+            return
+        }
+        val before = base.substring(0, pos)
+        val after = base.substring(pos)
+        // Find the operand right before the cursor (handles wrapped (−num) even when cursor is right after ')')
+        val wrappedNegMatch = Regex("""\(−(\d+(?:[.,]\d+)?)\)$""").find(before)
+        if (wrappedNegMatch != null) {
+            val start = wrappedNegMatch.range.first
+            val innerNum = wrappedNegMatch.groupValues[1]
+            val updated = before.substring(0, start) + innerNum + after
+            updateExpression(updated, start + innerNum.length)
+            bumpPulse()
+            return
+        }
+        val ops = setOf('+', '−', '-', '×', '*', '÷', '/', '^', '(')
+        val opIdx = before.indexOfLast { it in ops }
+        val (updated, nextPos) = when {
+            opIdx < 0 -> {
+                val tailDigits = after.takeWhile { it.isDigit() || it == '.' || it == ',' }
+                val rest = after.substring(tailDigits.length)
+                ("−$before$tailDigits$rest") to (pos + 1)
+            }
+            before[opIdx] == '−' && (opIdx == 0 || before[opIdx - 1] == '(') -> {
+                val isWrapped = opIdx > 0 && before[opIdx - 1] == '('
+                val prefix = if (isWrapped) before.substring(0, opIdx - 1) else before.substring(0, opIdx)
+                val numLeft = before.substring(opIdx + 1)
+                val numRight = after.takeWhile { it.isDigit() || it == '.' || it == ',' }
+                val remAfter = after.substring(numRight.length)
+                val suffix = if (isWrapped && remAfter.startsWith(")")) remAfter.substring(1) else remAfter
+                (prefix + numLeft + numRight + suffix) to (prefix.length + numLeft.length)
+            }
+            else -> {
+                val prefix = before.substring(0, opIdx + 1)
+                val numLeft = before.substring(opIdx + 1)
+                val numRight = after.takeWhile { it.isDigit() || it == '.' || it == ',' }
+                val rest = after.substring(numRight.length)
+                val fullNum = numLeft + numRight
+                val wrapped = if (fullNum.isEmpty()) "${prefix}−$rest" else "$prefix(−$fullNum)$rest"
+                val np = if (fullNum.isEmpty()) prefix.length + 1 else prefix.length + numLeft.length + 2
+                wrapped to np
+            }
+        }
+        updateExpression(updated, nextPos)
         bumpPulse()
     }
 
@@ -346,6 +418,12 @@ class DigitViewModel(
     fun onEquals(view: View? = null) {
         val s = _state.value
         if (s.expression.isBlank()) return
+        if (s.justEvaluated && lastEvaluatedExpression == s.expression && lastEvaluatedAngleUnit == s.angleUnit) {
+            soundEngine.playEquals()
+            hapticEngine.perform(HapticStyle.MICRO_TICK, view)
+            bumpPulse()
+            return
+        }
         val outcome = mathEngine.evaluate(s.expression, s.angleUnit, Locale.getDefault())
         val unlocked = !s.hasUnlockedToybox && mathEngine.isToyboxUnlockTrigger(s.expression, outcome)
         if (unlocked) {
@@ -353,6 +431,9 @@ class DigitViewModel(
             hapticEngine.perform(HapticStyle.UNLOCK_FANFARE, view)
             _state.update { it.copy(hasUnlockedToybox = true, currentMaterial = DigitThemeCatalog.byId("toybox")) }
             showToast("Toybox Material Unlocked!")
+        } else if (outcome is EvalOutcome.Failure) {
+            soundEngine.playError()
+            hapticEngine.perform(HapticStyle.ERROR_BUZZ, view)
         } else {
             soundEngine.playEquals()
             hapticEngine.perform(HapticStyle.EQUALS_LATCH, view)
@@ -362,6 +443,8 @@ class DigitViewModel(
             is EvalOutcome.Success -> {
                 pushUndo()
                 lastEvaluatedInput = CalcNumberFormatter.formatForHistoryInput(outcome.value, Locale.getDefault())
+                lastEvaluatedExpression = s.expression
+                lastEvaluatedAngleUnit = s.angleUnit
                 recordHistory(s.expression, outcome.formatted, outcome.value.toPlainString())
                 _state.update { it.copy(equalsBurstTick = it.equalsBurstTick + 1) }
                 if (outcome.exceedsShowcaseLimit) {
@@ -411,7 +494,8 @@ class DigitViewModel(
     fun onCopy(view: View? = null) {
         val s = _state.value
         val text = when {
-            s.justEvaluated && s.livePreview.isNotEmpty() -> s.livePreview
+            s.justEvaluated && !lastEvaluatedInput.isNullOrEmpty() -> lastEvaluatedInput!!
+            s.justEvaluated && s.livePreview.isNotEmpty() && !s.isLivePreviewError -> s.livePreview
             s.expression.isNotEmpty() -> s.livePreview.takeIf { it.isNotEmpty() && !s.isLivePreviewError } ?: s.expression
             else -> s.sceneText
         }
@@ -419,7 +503,7 @@ class DigitViewModel(
             .setPrimaryClip(ClipData.newPlainText("Digit.", text))
         soundEngine.playCopy()
         hapticEngine.perform(HapticStyle.COPY_SNAP, view)
-        _state.update { it.copy(shakeTick = it.shakeTick + 1) }
+        bumpPulse()
         showToast("Copied")
     }
 
@@ -471,6 +555,7 @@ class DigitViewModel(
         val mat = DigitThemeCatalog.byId(id)
         if (mat.requiresUnlock && !_state.value.hasUnlockedToybox) {
             soundEngine.playCopy()
+            hapticEngine.perform(HapticStyle.MICRO_TICK, view)
             showToast("Evaluate 500 = to unlock Toybox!")
             return
         }
@@ -538,7 +623,10 @@ class DigitViewModel(
     }
 
     fun setGithubRepo(slug: String) {
-        _state.update { it.copy(githubRepo = slug.trim(), updateStatusMessage = null) }
+        val safe = io.github.dhritishkalita.digit.updater.UpdateVersionComparator
+            .normalizeRepoSlug(slug)
+            .ifEmpty { GitHubUpdater.DEFAULT_GITHUB_REPO }
+        _state.update { it.copy(githubRepo = safe, updateStatusMessage = null) }
         persist(includeHistory = false)
     }
 
@@ -549,35 +637,57 @@ class DigitViewModel(
 
     fun checkForUpdates(manual: Boolean = true) {
         if (_state.value.isCheckingUpdate) return
-        val slug = _state.value.githubRepo.trim().ifEmpty { GitHubUpdater.DEFAULT_GITHUB_REPO }
+        val slug = io.github.dhritishkalita.digit.updater.UpdateVersionComparator
+            .normalizeRepoSlug(_state.value.githubRepo)
+            .ifEmpty { GitHubUpdater.DEFAULT_GITHUB_REPO }
         if (slug.isEmpty()) {
             if (manual) _state.update { it.copy(updateStatusMessage = "Set owner/repo first.") }
             return
         }
         val now = System.currentTimeMillis()
-        val cd = if (manual) GitHubUpdater.MIN_MANUAL_CHECK_MS else GitHubUpdater.MIN_AUTO_CHECK_MS
-        if (lastUpdateCheckMs > 0L && (now - lastUpdateCheckMs) < cd) {
-            if (manual) {
-                val waitSec = ((cd - (now - lastUpdateCheckMs)) / 1000L).coerceAtLeast(1L)
-                _state.update { it.copy(updateStatusMessage = "Rate limited. Try again in ${waitSec}s.") }
+        if (manual) {
+            if (lastManualCheckMs > 0L && (now - lastManualCheckMs) < GitHubUpdater.MIN_MANUAL_CHECK_MS) {
+                val waitSec = ((GitHubUpdater.MIN_MANUAL_CHECK_MS - (now - lastManualCheckMs)) / 1000L).coerceAtLeast(1L)
+                _state.update { it.copy(updateStatusMessage = "Wait ${waitSec}s before checking again.") }
+                return
             }
+            lastManualCheckMs = now
+        } else if (lastUpdateCheckMs > 0L && (now - lastUpdateCheckMs) < GitHubUpdater.MIN_AUTO_CHECK_MS) {
             return
         }
-        lastUpdateCheckMs = now
-        persist(includeHistory = false)
         _state.update { it.copy(isCheckingUpdate = true, updateStatusMessage = "Checking GitHub Releases…") }
         viewModelScope.launch {
             val res = withContext(Dispatchers.IO) { GitHubUpdater.checkLatestRelease(appContext, slug) }
             when (res) {
                 is UpdateCheckResult.UpdateAvailable -> {
-                    _state.update { it.copy(isCheckingUpdate = false, availableUpdate = res.release, updateStatusMessage = "Update ${res.release.tagName} available!") }
+                    lastUpdateCheckMs = System.currentTimeMillis()
+                    persist(includeHistory = false)
+                    _state.update {
+                        val stale = it.downloadedApk != null && it.downloadedApk.name != res.release.apkName
+                        it.copy(
+                            isCheckingUpdate = false,
+                            availableUpdate = res.release,
+                            downloadedApk = if (stale) null else it.downloadedApk,
+                            updateStatusMessage = "Update ${res.release.tagName} available!"
+                        )
+                    }
                     soundEngine.playUnlock()
                 }
-                is UpdateCheckResult.UpToDate -> _state.update {
-                    it.copy(isCheckingUpdate = false, updateStatusMessage = if (manual) "Up to date (v${res.currentVersion})." else null)
+                is UpdateCheckResult.UpToDate -> {
+                    lastUpdateCheckMs = System.currentTimeMillis()
+                    persist(includeHistory = false)
+                    _state.update {
+                        it.copy(isCheckingUpdate = false, updateStatusMessage = if (manual) "Up to date (v${res.currentVersion})." else null)
+                    }
                 }
-                is UpdateCheckResult.Error -> _state.update {
-                    it.copy(isCheckingUpdate = false, updateStatusMessage = if (manual) res.message else null)
+                is UpdateCheckResult.Error -> {
+                    if (res.message.contains("rate limit", ignoreCase = true)) {
+                        lastUpdateCheckMs = System.currentTimeMillis()
+                        persist(includeHistory = false)
+                    }
+                    _state.update {
+                        it.copy(isCheckingUpdate = false, updateStatusMessage = if (manual) res.message else null)
+                    }
                 }
                 UpdateCheckResult.RepoNotConfigured -> _state.update {
                     it.copy(isCheckingUpdate = false, updateStatusMessage = if (manual) "Set owner/repo in Updates." else null)
@@ -587,13 +697,13 @@ class DigitViewModel(
     }
 
     fun dismissUpdateDialog() {
-        _state.update { it.copy(availableUpdate = null, isDownloadingUpdate = false, downloadProgress = 0f) }
+        _state.update { it.copy(availableUpdate = null, isDownloadingUpdate = false, downloadProgress = 0f, downloadedApk = null) }
     }
 
     fun downloadAndInstallUpdate() {
         val rel = _state.value.availableUpdate ?: return
         val ready = _state.value.downloadedApk
-        if (ready != null && ready.exists()) {
+        if (ready != null && ready.exists() && (rel.apkName == null || ready.name == rel.apkName)) {
             if (!GitHubUpdater.launchInstall(appContext, ready)) showToast("Allow installs from Digit., then retry.")
             return
         }
@@ -656,16 +766,44 @@ class DigitViewModel(
     }
 
     fun deleteHistory(id: Long) {
+        val target = _state.value.history.firstOrNull { it.id == id } ?: return
+        lastDeletedHistory = target
+        lastClearedUnpinned = null
         soundEngine.playDelete()
         _state.update { st -> st.copy(history = st.history.filterNot { it.id == id }) }
+        persist(includeHistory = true)
+        showToast("Deleted entry", undoAvailable = true)
+    }
+
+    fun undoDeleteHistory() {
+        val single = lastDeletedHistory
+        val batch = lastClearedUnpinned
+        if (single == null && batch == null) return
+        lastDeletedHistory = null
+        lastClearedUnpinned = null
+        soundEngine.playEdit()
+        _state.update { st ->
+            val restored = buildList {
+                if (single != null) add(single)
+                if (batch != null) addAll(batch)
+                addAll(st.history)
+            }.distinctBy { it.id }
+                .sortedWith(compareByDescending<HistoryItem> { it.timestampMs }.thenByDescending { it.id })
+                .take(120)
+            st.copy(history = restored, toastMessage = null, undoDeleteAvailable = false)
+        }
         persist(includeHistory = true)
     }
 
     fun clearUnpinnedHistory(view: View? = null) {
+        val unpinned = _state.value.history.filterNot { it.pinned }
+        if (unpinned.isEmpty()) return
+        lastDeletedHistory = null
+        lastClearedUnpinned = unpinned
         soundEngine.playClear(); hapticEngine.perform(HapticStyle.CLEAR_DROP, view)
         _state.update { st -> st.copy(history = st.history.filter { it.pinned }) }
         persist(includeHistory = true)
-        showToast("Cleared unpinned history")
+        showToast("Cleared ${unpinned.size} entries", undoAvailable = true)
     }
 
     fun restoreHistoryExpression(item: HistoryItem) {
@@ -688,12 +826,18 @@ class DigitViewModel(
 
     private fun bumpPulse() { _state.update { it.copy(pulseTick = it.pulseTick + 1) } }
 
-    private fun showToast(msg: String) {
+    private fun showToast(msg: String, undoAvailable: Boolean = false) {
         toastJob?.cancel()
-        _state.update { it.copy(toastMessage = msg) }
+        _state.update { it.copy(toastMessage = msg, undoDeleteAvailable = undoAvailable) }
         toastJob = viewModelScope.launch {
-            delay(1800)
-            _state.update { if (it.toastMessage == msg) it.copy(toastMessage = null) else it }
+            delay(if (undoAvailable) 3200 else 1800)
+            _state.update {
+                if (it.toastMessage == msg) it.copy(toastMessage = null, undoDeleteAvailable = false) else it
+            }
+            if (undoAvailable) {
+                lastDeletedHistory = null
+                lastClearedUnpinned = null
+            }
         }
     }
 
