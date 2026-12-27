@@ -49,7 +49,7 @@ Captured directly from a physical Android device (`moto_g54_5G`) running **Digit
 | :--- | :--- |
 | **Package ID** | `io.github.dhritishkalita.digit` |
 | **Version** | `1.0.1` (`versionCode = 101`) |
-| **Release APK Size** | `4,020,150` bytes (`3.83 MB`) |
+| **Release APK Size** | `4,020,198` bytes (`3.83 MB`) |
 | **Min / Target / Compile SDK** | API `26` / `35` / `35` |
 | **3D Assets** | `30` procedural `DGT1` `.mesh` + `30` `.edges` (`2,221.9 KB`) |
 | **Audio Assets** | `19` CC0 1.0 SoundKit UI Playful `.ogg` clips (`115.5 KB`) |
