@@ -68,7 +68,8 @@ class AppStateStore(context: Context) {
             sessionCount = prefs.getInt(KEY_SESSIONS, 0) + 1,
             lastExpression = prefs.getString(KEY_LAST_EXPR, "") ?: "",
             lastCursor = prefs.getInt(KEY_LAST_CURSOR, 0),
-            githubRepo = prefs.getString(KEY_GITHUB_REPO, GitHubUpdater.DEFAULT_GITHUB_REPO) ?: GitHubUpdater.DEFAULT_GITHUB_REPO,
+            githubRepo = (prefs.getString(KEY_GITHUB_REPO, GitHubUpdater.DEFAULT_GITHUB_REPO) ?: GitHubUpdater.DEFAULT_GITHUB_REPO)
+                .let { if (it.equals("dhritishkalita9-arch/digit", ignoreCase = true)) GitHubUpdater.DEFAULT_GITHUB_REPO else it },
             autoCheckUpdates = prefs.getBoolean(KEY_AUTO_UPDATE, true),
             lastUpdateCheckMs = prefs.getLong(KEY_LAST_UPDATE_CHECK, 0L),
             history = history

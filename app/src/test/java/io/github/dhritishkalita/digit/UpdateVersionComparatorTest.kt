@@ -34,6 +34,8 @@ class UpdateVersionComparatorTest {
     }
 
     @Test fun normalizesFullGitHubUrls() {
+        assertTrue(UpdateVersionComparator.isValidRepoSlug("dhritishkalita9-arch/Digit."))
+        assertTrue(UpdateVersionComparator.isValidRepoSlug("https://github.com/dhritishkalita9-arch/Digit."))
         assertTrue(UpdateVersionComparator.isValidRepoSlug("https://github.com/dhritishkalita9-arch/digit"))
         assertTrue(UpdateVersionComparator.isValidRepoSlug("https://github.com/dhritishkalita9-arch/digit.git"))
         org.junit.jupiter.api.Assertions.assertEquals(

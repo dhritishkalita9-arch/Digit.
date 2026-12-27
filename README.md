@@ -6,11 +6,11 @@
 
 **A clean, from-scratch 3D Android calculator built with Kotlin, Jetpack Compose, OpenGL ES 3.0, Google Sans Code, and `BigDecimal`.**
 
-[![Version](https://img.shields.io/badge/version-v1.0.1-FFB200?style=flat-square&labelColor=1C202A)](https://github.com/dhritishkalita9-arch/digit/releases/tag/v1.0.1)
+[![Version](https://img.shields.io/badge/version-v1.0.1-FFB200?style=flat-square&labelColor=1C202A)](https://github.com/dhritishkalita9-arch/Digit./releases/tag/v1.0.1)
 [![Platform](https://img.shields.io/badge/Android-8.0%2B%20(API%2026--35)-3DDC84?style=flat-square&labelColor=1C202A)](https://developer.android.com/)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?style=flat-square&labelColor=1C202A)](https://kotlinlang.org/)
 [![UI](https://img.shields.io/badge/UI-Compose%20%2B%20OpenGL%20ES%203.0-4285F4?style=flat-square&labelColor=1C202A)](https://developer.android.com/compose)
-[![APK Size](https://img.shields.io/badge/APK-3.83%20MB-00C2A8?style=flat-square&labelColor=1C202A)](https://github.com/dhritishkalita9-arch/digit/releases/tag/v1.0.1)
+[![APK Size](https://img.shields.io/badge/APK-3.83%20MB-00C2A8?style=flat-square&labelColor=1C202A)](https://github.com/dhritishkalita9-arch/Digit./releases/tag/v1.0.1)
 [![Tests](https://img.shields.io/badge/tests-44%2F44%20passing-34C759?style=flat-square&labelColor=1C202A)](#testing--verification)
 [![License](https://img.shields.io/badge/License-MIT-EAEAEA?style=flat-square&labelColor=1C202A)](LICENSE)
 
@@ -69,7 +69,7 @@ Captured directly from a physical Android device (`moto_g54_5G`) running **Digit
 - **Bouncy Playful Hardware Haptics:** Multi-beat `VibrationEffect.Composition` signatures (`PRIMITIVE_TICK`, `PRIMITIVE_CLICK`, `PRIMITIVE_THUD`, `PRIMITIVE_LOW_TICK`) matched to the Playful sound pack, with an **Off / Light / Crisp / Strong** selector and API 26–29 `HapticFeedbackConstants` fallbacks.
 - **Calculation History Tape:** Opaque edge-to-edge ledger with pinned/recent sections, swipe-to-delete with **UNDO**, batch clear-unpinned with **UNDO**, tap-to-reuse, and result insertion.
 - **Two Finalized App Icons:** **Sunny Wink** (default) and **Sunny Dark** adaptive launcher icons with true `alpha=0` Android 13+ `<monochrome>` cutouts.
-- **Verified In-App GitHub Releases Auto-Updater:** Checks `dhritishkalita9-arch/digit` over HTTPS with URL normalization, separate manual (`5 s`) vs auto (`12 h`) cooldowns, delayed launch checks off cold start, host-allowlisted redirects (`github.com`, `api.github.com`, `*.githubusercontent.com`), `Accept-Encoding: identity` progress tracking, 120 MB cap, and **ZIP magic + package-name verification** before launching Android's installer.
+- **Verified In-App GitHub Releases Auto-Updater:** Checks `dhritishkalita9-arch/Digit.` over HTTPS with URL normalization, redirect-following across allowlisted GitHub hosts (handling repository renames seamlessly), separate manual (`5 s`) vs auto (`12 h`) cooldowns, delayed launch checks off cold start, `Accept-Encoding: identity` progress tracking, 120 MB cap, and **ZIP magic + package-name verification** before launching Android's installer.
 
 ---
 
@@ -84,7 +84,7 @@ Captured directly from a physical Android device (`moto_g54_5G`) running **Digit
 
 ## Installation
 
-Download the signed **`v1.0.1`** APK from [GitHub Releases](https://github.com/dhritishkalita9-arch/digit/releases/tag/v1.0.1) and install on Android 8.0+ (OpenGL ES 3.0 required). Future releases can be installed directly via **Settings → Updates → Check for Updates**.
+Download the signed **`v1.0.1`** APK from [GitHub Releases](https://github.com/dhritishkalita9-arch/Digit./releases/tag/v1.0.1) and install on Android 8.0+ (OpenGL ES 3.0 required). Future releases can be installed directly via **Settings → Updates → Check for Updates**.
 
 **Release Certificate Fingerprint (SHA-256):**
 ```
@@ -101,8 +101,8 @@ Download the signed **`v1.0.1`** APK from [GitHub Releases](https://github.com/d
 - **Gradle Wrapper** (`8.10.2`, bundled) — AGP `8.7.3`, Kotlin `2.0.21`
 
 ```bash
-git clone https://github.com/dhritishkalita9-arch/digit.git
-cd digit
+git clone https://github.com/dhritishkalita9-arch/Digit..git
+cd Digit.
 
 ./gradlew testReleaseUnitTest   # Run 44 JUnit 5 unit tests
 ./gradlew assembleDebug         # Build debug APK

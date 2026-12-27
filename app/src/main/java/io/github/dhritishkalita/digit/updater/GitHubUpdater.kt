@@ -87,7 +87,7 @@ sealed interface UpdateCheckResult {
 }
 
 object GitHubUpdater {
-    const val DEFAULT_GITHUB_REPO: String = "dhritishkalita9-arch/digit"
+    const val DEFAULT_GITHUB_REPO: String = "dhritishkalita9-arch/Digit."
     const val MIN_MANUAL_CHECK_MS: Long = 5_000L
     const val MIN_AUTO_CHECK_MS: Long = 12L * 60L * 60L * 1000L
     private const val MAX_REDIRECTS = 5
@@ -108,14 +108,7 @@ object GitHubUpdater {
         val endpoint = "https://api.github.com/repos/$slug/releases/latest"
         var conn: HttpURLConnection? = null
         return try {
-            conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
-                instanceFollowRedirects = false
-                requestMethod = "GET"
-                connectTimeout = 10_000
-                readTimeout = 12_000
-                setRequestProperty("Accept", "application/vnd.github+json")
-                setRequestProperty("User-Agent", "Digit-Android/$currentVersion")
-            }
+            conn = openSafeApiGet(endpoint, currentVersion)
             when (val code = conn.responseCode) {
                 404 -> UpdateCheckResult.Error("No public release found for $slug (repo may be private).")
                 403, 429 -> UpdateCheckResult.Error("GitHub rate limit reached. Try again later.")
@@ -159,6 +152,31 @@ object GitHubUpdater {
         } finally {
             conn?.disconnect()
         }
+    }
+
+    private fun openSafeApiGet(startUrl: String, version: String): HttpURLConnection {
+        var currentUrl = startUrl
+        repeat(MAX_REDIRECTS + 1) {
+            if (!UpdateVersionComparator.isAllowedDownloadUrl(currentUrl)) {
+                throw SecurityException("Blocked redirect to untrusted host.")
+            }
+            val conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
+                instanceFollowRedirects = false
+                requestMethod = "GET"
+                connectTimeout = 10_000
+                readTimeout = 12_000
+                setRequestProperty("Accept", "application/vnd.github+json")
+                setRequestProperty("User-Agent", "Digit-Android/$version")
+            }
+            val code = conn.responseCode
+            if (code in 301..308) {
+                val loc = conn.getHeaderField("Location")
+                conn.disconnect()
+                if (loc.isNullOrBlank()) throw IllegalStateException("Redirect missing Location header.")
+                currentUrl = URI(currentUrl).resolve(loc).toString()
+            } else return conn
+        }
+        throw IllegalStateException("Too many redirects while checking updates.")
     }
 
     private fun openSafeDownloadConnection(startUrl: String, version: String): HttpURLConnection {
