@@ -1,6 +1,10 @@
 <div align="center">
 
-<img src="assets/icon.png" width="108" alt="Digit. app icon" />
+<img src="assets/feature-graphic.png" width="100%" alt="Digit. — Sculpted 3D math. Built clean from scratch." />
+
+<br/><br/>
+
+<img src="assets/icon.png" width="84" alt="Digit. app icon" />
 
 # Digit.
 
@@ -22,22 +26,41 @@
 
 ## Screenshots
 
-Captured directly from a physical Android device (`moto_g54_5G`) running **Digit. `v1.1.0`**:
+Store showcase cards rendered in **Swiss Grid Bold** (`1080×1920`, zero Apple bezels) from live **`moto_g54_5G`** captures running **Digit. `v1.1.0`**:
 
 <div align="center">
 <table>
   <tr>
-    <td align="center"><img src="assets/screenshots/home.png" width="210" alt="Digit. Solar Amber home screen" /><br/><sub><b>Solar Amber</b> — Chevron Pill</sub></td>
-    <td align="center"><img src="assets/screenshots/expression.png" width="210" alt="Digit. 5+12% evaluated 5.6 readout" /><br/><sub><b>Evaluated Result</b> (`5+12% = 5.6`)</sub></td>
-    <td align="center"><img src="assets/screenshots/scientific.png" width="210" alt="Digit. SCI EDIT QUICK tray open" /><br/><sub><b>SCI · EDIT · QUICK Tray</b></sub></td>
+    <td align="center"><img src="assets/store/01-hero.png" width="230" alt="Digit. — Sculpted math. Built to be felt." /></td>
+    <td align="center"><img src="assets/store/02-tray.png" width="230" alt="Digit. — More power. One tap away." /></td>
+    <td align="center"><img src="assets/store/03-materials.png" width="230" alt="Digit. — 19 live 3D materials. Zero textures." /></td>
   </tr>
   <tr>
-    <td align="center"><img src="assets/screenshots/aurora.png" width="210" alt="Digit. Aurora GLSL shader material" /><br/><sub><b>Aurora</b> — Procedural GLSL</sub></td>
-    <td align="center"><img src="assets/screenshots/settings.png" width="210" alt="Digit. Settings with live theme previews" /><br/><sub><b>Settings &amp; Previews</b></sub></td>
-    <td align="center"><img src="assets/screenshots/history.png" width="210" alt="Digit. dynamic Aurora History panel" /><br/><sub><b>Dynamic Theme History</b></sub></td>
+    <td align="center"><img src="assets/store/04-history.png" width="230" alt="Digit. — History that matches." /></td>
+    <td align="center"><img src="assets/store/05-settings.png" width="230" alt="Digit. — Playful sound. Tuned down to the ms." /></td>
+    <td align="center"><img src="assets/store/06-index.png" width="230" alt="Digit. — 3.85 MB index and specs" /></td>
   </tr>
 </table>
 </div>
+
+<details>
+<summary>View raw on-device captures (`moto_g54_5G`)</summary>
+<br/>
+<div align="center">
+<table>
+  <tr>
+    <td align="center"><img src="assets/screenshots/home.png" width="180" alt="Raw Solar Amber home screen" /><br/><sub>Home</sub></td>
+    <td align="center"><img src="assets/screenshots/expression.png" width="180" alt="Raw 5+12% evaluated readout" /><br/><sub>Result</sub></td>
+    <td align="center"><img src="assets/screenshots/scientific.png" width="180" alt="Raw SCI EDIT QUICK tray" /><br/><sub>Tool Tray</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="assets/screenshots/aurora.png" width="180" alt="Raw Aurora GLSL shader" /><br/><sub>Aurora</sub></td>
+    <td align="center"><img src="assets/screenshots/settings.png" width="180" alt="Raw Settings screen" /><br/><sub>Settings</sub></td>
+    <td align="center"><img src="assets/screenshots/history.png" width="180" alt="Raw Aurora dynamic History" /><br/><sub>History</sub></td>
+  </tr>
+</table>
+</div>
+</details>
 
 ---
 
