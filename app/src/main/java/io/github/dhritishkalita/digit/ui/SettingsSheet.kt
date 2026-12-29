@@ -66,7 +66,6 @@ fun SettingsSheet(
     onToggleFloating: (Boolean) -> Unit,
     onToggleParallax: (Boolean) -> Unit,
     onToggleLivePreview: (Boolean) -> Unit,
-    onToggleScientific: (Boolean) -> Unit,
     onToggleSound: (Boolean) -> Unit,
     onVolumeChange: (Float) -> Unit,
     onSelectHapticStrength: (HapticStrength, android.view.View) -> Unit,
@@ -151,7 +150,6 @@ fun SettingsSheet(
                 ToggleRow(stringResource(R.string.floating_keypad), "Borderless floating numeral grid", uiState.floatingKeypad, accent, textPrimary, textSecondary, onToggleFloating)
                 ToggleRow(stringResource(R.string.tilt_parallax), "Subtle gravity tilt on 3D geometry", uiState.motionParallaxEnabled, accent, textPrimary, textSecondary, onToggleParallax)
                 ToggleRow(stringResource(R.string.live_preview), "Show real-time = preview under expression", uiState.livePreviewEnabled, accent, textPrimary, textSecondary, onToggleLivePreview)
-                ToggleRow(stringResource(R.string.scientific_drawer), "Expand trig, logs, factorial & edit tools", uiState.scientificExpanded, accent, textPrimary, textSecondary, onToggleScientific)
             }
 
             SectionHeader("Audio & Haptics", null, textPrimary, accent)

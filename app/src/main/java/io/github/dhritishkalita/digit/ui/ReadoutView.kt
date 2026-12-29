@@ -68,6 +68,8 @@ fun ReadoutView(
     errorBanner: String?,
     onCursorChange: (Int) -> Unit,
     onCopy: () -> Unit,
+    onPromotePreview: () -> Unit,
+    onMemoryPeek: () -> Unit,
     onMemoryClear: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -79,8 +81,21 @@ fun ReadoutView(
     val errColor = Color(0xFFFF5C72)
 
     val scroll = rememberScrollState()
-    LaunchedEffect(expression.length, cursor) {
-        if (cursor >= expression.length) scroll.animateScrollTo(scroll.maxValue)
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    LaunchedEffect(expression, cursor, layout) {
+        val l = layout ?: return@LaunchedEffect
+        if (expression.isEmpty()) {
+            scroll.animateScrollTo(0)
+            return@LaunchedEffect
+        }
+        val safeCursor = cursor.coerceIn(0, expression.length)
+        val rect = l.getCursorRect(safeCursor)
+        val target = when {
+            safeCursor >= expression.length -> scroll.maxValue
+            safeCursor == 0 -> 0
+            else -> (rect.left.toInt() - 60).coerceIn(0, scroll.maxValue)
+        }
+        scroll.animateScrollTo(target)
     }
 
     val caretAlpha by rememberInfiniteTransition(label = "caret").animateFloat(
@@ -98,7 +113,6 @@ fun ReadoutView(
             }
         }
     }
-    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
 
     Column(
         modifier = modifier.fillMaxWidth().padding(horizontal = 24.dp),
@@ -185,7 +199,11 @@ fun ReadoutView(
                         fontFamily = DigitFonts.Mono,
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 11.sp,
-                        color = if (isLivePreviewError) errColor else onBg.copy(alpha = 0.68f)
+                        color = if (isLivePreviewError) errColor else onBg.copy(alpha = 0.74f),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .clickable(enabled = !isLivePreviewError) { onPromotePreview() }
+                            .padding(horizontal = 8.dp, vertical = 2.dp)
                     )
                 }
                 if (memoryValue != null) {
@@ -194,12 +212,15 @@ fun ReadoutView(
                         fontFamily = DigitFonts.Mono,
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 10.sp,
-                        color = onBg.copy(alpha = 0.85f),
+                        color = onBg.copy(alpha = 0.90f),
                         modifier = Modifier
                             .clip(RoundedCornerShape(999.dp))
-                            .background(onBg.copy(alpha = 0.14f))
-                            .clickable { onMemoryClear() }
-                            .padding(horizontal = 7.dp, vertical = 1.dp)
+                            .background(onBg.copy(alpha = 0.16f))
+                            .combinedClickable(
+                                onClick = onMemoryPeek,
+                                onLongClick = onMemoryClear
+                            )
+                            .padding(horizontal = 8.dp, vertical = 2.dp)
                     )
                 }
             }

@@ -105,6 +105,28 @@ object CalcIcons {
             }
         }
     }
+    val ChevronUp: ImageVector by lazy {
+        v("ChevronUp") {
+            path(stroke = SolidColor(Color.Black), strokeLineWidth = 2.4f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(6f, 15f); lineTo(12f, 9f); lineTo(18f, 15f)
+            }
+        }
+    }
+    val ChevronDown: ImageVector by lazy {
+        v("ChevronDown") {
+            path(stroke = SolidColor(Color.Black), strokeLineWidth = 2.4f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(6f, 9f); lineTo(12f, 15f); lineTo(18f, 9f)
+            }
+        }
+    }
+    val Search: ImageVector by lazy {
+        v("Search") {
+            path(stroke = SolidColor(Color.Black), strokeLineWidth = 2f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(11f, 4f); arcToRelative(7f, 7f, 0f, true, true, -0.01f, 0f)
+                moveTo(16.2f, 16.2f); lineTo(20.5f, 20.5f)
+            }
+        }
+    }
 
     private fun v(name: String, block: ImageVector.Builder.() -> Unit): ImageVector =
         ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply(block).build()

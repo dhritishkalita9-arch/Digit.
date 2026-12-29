@@ -6,11 +6,11 @@
 
 **A clean, from-scratch 3D Android calculator built with Kotlin, Jetpack Compose, OpenGL ES 3.0, Google Sans Code, and `BigDecimal`.**
 
-[![Version](https://img.shields.io/badge/version-v1.0.1-FFB200?style=flat-square&labelColor=1C202A)](https://github.com/dhritishkalita9-arch/Digit./releases/tag/v1.0.1)
+[![Version](https://img.shields.io/badge/version-v1.1.0-FFB200?style=flat-square&labelColor=1C202A)](https://github.com/dhritishkalita9-arch/Digit./releases/tag/v1.1.0)
 [![Platform](https://img.shields.io/badge/Android-8.0%2B%20(API%2026--35)-3DDC84?style=flat-square&labelColor=1C202A)](https://developer.android.com/)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?style=flat-square&labelColor=1C202A)](https://kotlinlang.org/)
 [![UI](https://img.shields.io/badge/UI-Compose%20%2B%20OpenGL%20ES%203.0-4285F4?style=flat-square&labelColor=1C202A)](https://developer.android.com/compose)
-[![APK Size](https://img.shields.io/badge/APK-3.83%20MB-00C2A8?style=flat-square&labelColor=1C202A)](https://github.com/dhritishkalita9-arch/Digit./releases/tag/v1.0.1)
+[![APK Size](https://img.shields.io/badge/APK-3.85%20MB-00C2A8?style=flat-square&labelColor=1C202A)](https://github.com/dhritishkalita9-arch/Digit./releases/tag/v1.1.0)
 [![Tests](https://img.shields.io/badge/tests-44%2F44%20passing-34C759?style=flat-square&labelColor=1C202A)](#testing--verification)
 [![License](https://img.shields.io/badge/License-MIT-EAEAEA?style=flat-square&labelColor=1C202A)](LICENSE)
 
@@ -22,19 +22,19 @@
 
 ## Screenshots
 
-Captured directly from a physical Android device (`moto_g54_5G`) running **Digit. `v1.0.1`**:
+Captured directly from a physical Android device (`moto_g54_5G`) running **Digit. `v1.1.0`**:
 
 <div align="center">
 <table>
   <tr>
-    <td align="center"><img src="assets/screenshots/home.png" width="210" alt="Digit. Solar Amber home screen" /><br/><sub><b>Solar Amber</b> — Default `0`</sub></td>
-    <td align="center"><img src="assets/screenshots/expression.png" width="210" alt="Digit. 5+12% expression readout" /><br/><sub><b>Expression Readout</b> (`5+12%`)</sub></td>
-    <td align="center"><img src="assets/screenshots/scientific.png" width="210" alt="Digit. scientific drawer open" /><br/><sub><b>Scientific &amp; Edit Tools</b></sub></td>
+    <td align="center"><img src="assets/screenshots/home.png" width="210" alt="Digit. Solar Amber home screen" /><br/><sub><b>Solar Amber</b> — Chevron Pill</sub></td>
+    <td align="center"><img src="assets/screenshots/expression.png" width="210" alt="Digit. 5+12% evaluated 5.6 readout" /><br/><sub><b>Evaluated Result</b> (`5+12% = 5.6`)</sub></td>
+    <td align="center"><img src="assets/screenshots/scientific.png" width="210" alt="Digit. SCI EDIT QUICK tray open" /><br/><sub><b>SCI · EDIT · QUICK Tray</b></sub></td>
   </tr>
   <tr>
     <td align="center"><img src="assets/screenshots/aurora.png" width="210" alt="Digit. Aurora GLSL shader material" /><br/><sub><b>Aurora</b> — Procedural GLSL</sub></td>
     <td align="center"><img src="assets/screenshots/settings.png" width="210" alt="Digit. Settings with live theme previews" /><br/><sub><b>Settings &amp; Previews</b></sub></td>
-    <td align="center"><img src="assets/screenshots/history.png" width="210" alt="Digit. calculation history tape" /><br/><sub><b>History Tape</b></sub></td>
+    <td align="center"><img src="assets/screenshots/history.png" width="210" alt="Digit. dynamic Aurora History panel" /><br/><sub><b>Dynamic Theme History</b></sub></td>
   </tr>
 </table>
 </div>
@@ -43,13 +43,13 @@ Captured directly from a physical Android device (`moto_g54_5G`) running **Digit
 
 ## Overview
 
-**Digit.** is a lightweight (**3.83 MB** signed release APK), pure-DEX Android calculator built cleanly with **Google Sans Code** (SIL OFL 1.1) across both UI and 3D sculpted typography, **19 curated SoundKit UI Playful** clips (CC0 1.0 Public Domain), bouncy multi-beat hardware haptics, **19 pure-GLSL procedural materials**, zero analytics, zero ads, and zero native `.so` bloat.
+**Digit.** is a lightweight (**3.85 MB** signed release APK), pure-DEX Android calculator built cleanly with **Google Sans Code** (SIL OFL 1.1) across both UI and 3D sculpted typography, **19 curated SoundKit UI Playful** clips (CC0 1.0 Public Domain), bouncy multi-beat hardware haptics, **19 pure-GLSL procedural materials**, zero analytics, zero ads, and zero native `.so` bloat.
 
 | Metric | Value |
 | :--- | :--- |
 | **Package ID** | `io.github.dhritishkalita.digit` |
-| **Version** | `1.0.1` (`versionCode = 101`) |
-| **Release APK Size** | `4,020,198` bytes (`3.83 MB`) |
+| **Version** | `1.1.0` (`versionCode = 102`) |
+| **Release APK Size** | `4,032,714` bytes (`3.85 MB`) |
 | **Min / Target / Compile SDK** | API `26` / `35` / `35` |
 | **3D Assets** | `30` procedural `DGT1` `.mesh` + `30` `.edges` (`2,221.9 KB`) |
 | **Audio Assets** | `19` CC0 1.0 SoundKit UI Playful `.ogg` clips (`115.5 KB`) |
@@ -67,7 +67,9 @@ Captured directly from a physical Android device (`moto_g54_5G`) running **Digit
 - **High-Precision `BigDecimal` Engine:** Recursive-descent parser (`MathContext(34, HALF_UP)`, 44-digit working precision) supporting operator precedence, smart & auto-closing parentheses, contextual percentage semantics, operand-aware `+/−` negation, scientific notation carry rounding, strict syntax errors (`1.2.3`), and locale-aware formatting.
 - **19 CC0 1.0 SoundKit UI Playful Clips:** Preloaded off the main thread via compile-time `R.raw.*` IDs (`SoundPool`) with anti-repeat round-robin and subtle pitch jitter for digits, ploppy operators, delete, clear, sparkle equals, error buzzer, edit ticks, spin detents, copy ding, and unlock fanfare.
 - **Bouncy Playful Hardware Haptics:** Multi-beat `VibrationEffect.Composition` signatures (`PRIMITIVE_TICK`, `PRIMITIVE_CLICK`, `PRIMITIVE_THUD`, `PRIMITIVE_LOW_TICK`) matched to the Playful sound pack, with an **Off / Light / Crisp / Strong** selector and API 26–29 `HapticFeedbackConstants` fallbacks.
-- **Calculation History Tape:** Opaque edge-to-edge ledger with pinned/recent sections, swipe-to-delete with **UNDO**, batch clear-unpinned with **UNDO**, tap-to-reuse, and result insertion.
+- **Animated Double-Chevron Tray (`SCI · EDIT · QUICK`) & Live Theme Dial:** Minimal left-aligned pill directly above `C` (removed from Settings) — tap or swipe up/down to open **`SCI`**, **`EDIT`**, and **`QUICK`** (`+18%` GST, Tips, Discounts, `km↔mi`, `°C↔°F`, `kg→lb`), or **swipe left/right** on the handle bar to cycle all 19 3D materials live.
+- **Dynamic Theme-Adaptive History Tape:** Adapts its entire gradient surface, frosted cards, drafting/scan grids, and status bar icons to the active 3D material (*Solar Amber*, *Aurora*, *Blueprint*, *Cyber*, *Crosshatch*, *Volt*, etc.), with `All`/`Pinned` filters, inline search, relative timestamps, pinned accent strips, **Copy Tape**, and **UNDO** for single & batch deletes.
+- **Smart Readout & Theme-Matched Chrome:** Tap `= preview` to promote it directly into the expression, tap `M` to peek memory (long-press clears), bidirectional cursor scrolling, hardware keyboard arrow keys (`←`/`→`/`Home`/`End`), token-aware backspace (`sin(`, `cos(`, `√(`, etc.), and theme-matched toast pill & update dialog chrome.
 - **Two Finalized App Icons:** **Sunny Wink** (default) and **Sunny Dark** adaptive launcher icons with true `alpha=0` Android 13+ `<monochrome>` cutouts.
 - **Verified In-App GitHub Releases Auto-Updater:** Checks `dhritishkalita9-arch/Digit.` over HTTPS with URL normalization, redirect-following across allowlisted GitHub hosts (handling repository renames seamlessly), separate manual (`5 s`) vs auto (`12 h`) cooldowns, delayed launch checks off cold start, `Accept-Encoding: identity` progress tracking, 120 MB cap, and **ZIP magic + package-name verification** before launching Android's installer.
 
@@ -84,7 +86,7 @@ Captured directly from a physical Android device (`moto_g54_5G`) running **Digit
 
 ## Installation
 
-Download the signed **`v1.0.1`** APK from [GitHub Releases](https://github.com/dhritishkalita9-arch/Digit./releases/tag/v1.0.1) and install on Android 8.0+ (OpenGL ES 3.0 required). Future releases can be installed directly via **Settings → Updates → Check for Updates**.
+Download the signed **`v1.1.0`** APK from [GitHub Releases](https://github.com/dhritishkalita9-arch/Digit./releases/tag/v1.1.0) and install on Android 8.0+ (OpenGL ES 3.0 required). Existing `v1.0.1` installs can update directly via **Settings → Updates → Check for Updates**.
 
 **Release Certificate Fingerprint (SHA-256):**
 ```

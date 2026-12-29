@@ -16,7 +16,6 @@
     <string name="clear_unpinned" formatted="false">Clear</string>
     <string name="tilt_parallax" formatted="false">3D Tilt Parallax</string>
     <string name="live_preview" formatted="false">Live Preview</string>
-    <string name="scientific_drawer" formatted="false">Scientific &amp; Edit Tools</string>
     <string name="haptics_title" formatted="false">Haptic Feel</string>
     <string name="software_update" formatted="false">Updates</string>
     <string name="check_for_updates" formatted="false">Check for Updates</string>

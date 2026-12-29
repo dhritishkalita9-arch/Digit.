@@ -58,12 +58,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.text.font.FontWeight
 import io.github.dhritishkalita.digit.gl.Digit3DView
 import io.github.dhritishkalita.digit.ui.CalcIcons
 import io.github.dhritishkalita.digit.ui.DigitFonts
@@ -73,6 +74,7 @@ import io.github.dhritishkalita.digit.ui.HistoryLedger
 import io.github.dhritishkalita.digit.ui.KeypadView
 import io.github.dhritishkalita.digit.ui.ReadoutView
 import io.github.dhritishkalita.digit.ui.SettingsSheet
+import io.github.dhritishkalita.digit.ui.historyUsesLightStatusBar
 
 class MainActivity : ComponentActivity() {
     private val viewModel: DigitViewModel by viewModels()
@@ -97,7 +99,11 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val state by viewModel.state.collectAsStateWithLifecycle()
-            val isLight = state.currentMaterial.isLightBackdrop && !state.showSettings
+            val isLight = when {
+                state.showSettings -> false
+                state.showHistory -> historyUsesLightStatusBar(state.currentMaterial)
+                else -> state.currentMaterial.isLightBackdrop
+            }
             LaunchedEffect(isLight) {
                 enableEdgeToEdge(
                     statusBarStyle = if (isLight) SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
@@ -147,6 +153,10 @@ class MainActivity : ComponentActivity() {
             keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER || ch == '=' -> { viewModel.onEquals(v); true }
             keyCode == KeyEvent.KEYCODE_DEL -> { viewModel.onBackspace(v); true }
             keyCode == KeyEvent.KEYCODE_ESCAPE -> { viewModel.onClear(v); true }
+            keyCode == KeyEvent.KEYCODE_DPAD_LEFT -> { viewModel.moveCursorBy(-1); true }
+            keyCode == KeyEvent.KEYCODE_DPAD_RIGHT -> { viewModel.moveCursorBy(1); true }
+            keyCode == KeyEvent.KEYCODE_MOVE_HOME -> { viewModel.moveCursorTo(0); true }
+            keyCode == KeyEvent.KEYCODE_MOVE_END -> { viewModel.moveCursorTo(viewModel.state.value.expression.length); true }
             else -> super.onKeyDown(keyCode, ev)
         }
     }
@@ -217,7 +227,8 @@ private fun DigitApp(ui: DigitUiState, vm: DigitViewModel, onBind: (Digit3DView)
                 ReadoutView(
                     mat, ui.expression, ui.cursor, ui.justEvaluated, ui.livePreview,
                     ui.isLivePreviewError, ui.livePreviewEnabled, ui.memoryValue, ui.errorBanner,
-                    vm::onCursorChanged, { vm.onCopy(view) }, { vm.onMemoryClear(view) }
+                    vm::onCursorChanged, { vm.onCopy(view) }, { vm.onPromoteLivePreview(view) },
+                    { vm.onMemoryPeek(view) }, { vm.onMemoryClear(view) }
                 )
 
                 Box(
@@ -228,11 +239,12 @@ private fun DigitApp(ui: DigitUiState, vm: DigitViewModel, onBind: (Digit3DView)
                 )
 
                 KeypadView(
-                    mat, ui.angleUnit, ui.floatingKeypad, ui.scientificExpanded, ui.canUndo, ui.canRedo, isCompactH,
+                    mat, ui.angleUnit, ui.floatingKeypad, ui.scientificExpanded, ui.trayTab,
+                    ui.memoryValue != null, ui.canUndo, ui.canRedo, isCompactH,
                     vm::onDigit, vm::onDecimal, vm::onOperator, vm::onPercent, vm::onSmartParen, vm::onNegate,
-                    vm::onInsertToken, vm::onBackspace, vm::onClear, vm::clearUnpinnedHistory, vm::onEquals,
+                    vm::onInsertToken, vm::onQuickAction, vm::onBackspace, vm::onClear, vm::clearUnpinnedHistory, vm::onEquals,
                     vm::onUndo, vm::onRedo, vm::onCopy, vm::onPaste, vm::onMemoryAdd, vm::onMemoryRecall,
-                    vm::toggleAngleUnit, vm::toggleScientificExpanded
+                    vm::toggleAngleUnit, vm::toggleScientificExpanded, vm::setTrayTab, vm::cycleMaterial
                 )
             }
 
@@ -240,7 +252,7 @@ private fun DigitApp(ui: DigitUiState, vm: DigitViewModel, onBind: (Digit3DView)
                 Box(Modifier.width(1.dp).fillMaxHeight().background(mat.primaryText.copy(alpha = 0.12f)))
                 HistoryLedger(
                     mat, ui.history, false, {}, vm::togglePinHistory, vm::deleteHistory,
-                    { vm.clearUnpinnedHistory(view) }, vm::restoreHistoryExpression,
+                    { vm.clearUnpinnedHistory(view) }, { vm.copyFullHistoryTape(it, view) }, vm::restoreHistoryExpression,
                     vm::insertHistoryResult, vm::copyHistoryResult, Modifier.width(290.dp).fillMaxHeight()
                 )
             }
@@ -249,7 +261,7 @@ private fun DigitApp(ui: DigitUiState, vm: DigitViewModel, onBind: (Digit3DView)
         androidx.compose.animation.AnimatedVisibility(ui.showHistory && !isTwoPane, enter = fadeIn() + slideInHorizontally { -it / 2 }, exit = fadeOut() + slideOutHorizontally { -it / 2 }) {
             HistoryLedger(
                 mat, ui.history, true, { vm.setShowHistory(false) }, vm::togglePinHistory, vm::deleteHistory,
-                { vm.clearUnpinnedHistory(view) }, vm::restoreHistoryExpression,
+                { vm.clearUnpinnedHistory(view) }, { vm.copyFullHistoryTape(it, view) }, vm::restoreHistoryExpression,
                 vm::insertHistoryResult, vm::copyHistoryResult, Modifier.fillMaxSize()
             )
         }
@@ -257,30 +269,47 @@ private fun DigitApp(ui: DigitUiState, vm: DigitViewModel, onBind: (Digit3DView)
         androidx.compose.animation.AnimatedVisibility(ui.showSettings, enter = fadeIn() + slideInVertically { it / 6 }, exit = fadeOut() + slideOutVertically { it / 6 }) {
             SettingsSheet(
                 ui, { vm.setShowSettings(false) }, { vm.selectMaterial(it, view) }, vm::toggleFloatingKeypad,
-                vm::toggleParallax, vm::toggleLivePreview, { if (it != ui.scientificExpanded) vm.toggleScientificExpanded(view) },
+                vm::toggleParallax, vm::toggleLivePreview,
                 vm::toggleSound, vm::setSoundVolume, vm::setHapticStrength, vm::selectAppIcon,
                 vm::setGithubRepo, vm::toggleAutoCheckUpdates, { vm.checkForUpdates(true) }, vm::copyDiagnostics
             )
         }
 
+        val chromeAccent = mat.equalsColor.let { eq ->
+            when {
+                eq.luminance() < 0.22f -> mat.operatorColor.takeIf { it.luminance() >= 0.28f } ?: Color(0xFFFFB200)
+                else -> eq
+            }
+        }
+        val chromeSurface = if (mat.isDarkBackdrop) {
+            Color(
+                (mat.backgroundColor.red * 0.72f + 0.08f).coerceIn(0f, 1f),
+                (mat.backgroundColor.green * 0.72f + 0.08f).coerceIn(0f, 1f),
+                (mat.backgroundColor.blue * 0.72f + 0.10f).coerceIn(0f, 1f),
+                0.96f
+            )
+        } else {
+            Color(0xF515171E)
+        }
+
         ui.availableUpdate?.let { rel ->
             AlertDialog(
                 onDismissRequest = { if (!ui.isDownloadingUpdate) vm.dismissUpdateDialog() },
-                containerColor = Color(0xFF14161D), titleContentColor = Color.White, textContentColor = Color(0xFFD0D5E2),
-                title = { Text("Update ${rel.tagName}", fontFamily = DigitFonts.Display, fontWeight = FontWeight.Bold, fontSize = 26.sp) },
+                containerColor = chromeSurface, titleContentColor = Color.White, textContentColor = Color(0xFFD5DAE6),
+                title = { Text("Update ${rel.tagName}", fontFamily = DigitFonts.Display, fontWeight = FontWeight.Bold, fontSize = 24.sp) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(rel.notes, fontFamily = DigitFonts.Body, fontSize = 14.sp, maxLines = 8)
+                        Text(rel.notes, fontFamily = DigitFonts.Body, fontSize = 13.sp, maxLines = 8)
                         if (ui.isDownloadingUpdate) {
                             Spacer(Modifier.height(4.dp))
-                            LinearProgressIndicator({ ui.downloadProgress }, Modifier.fillMaxWidth().clip(RoundedCornerShape(99.dp)), color = Color(0xFFFFB200), trackColor = Color.White.copy(alpha = 0.14f))
+                            LinearProgressIndicator({ ui.downloadProgress }, Modifier.fillMaxWidth().clip(RoundedCornerShape(99.dp)), color = chromeAccent, trackColor = Color.White.copy(alpha = 0.14f))
                             Text("${(ui.downloadProgress * 100).toInt()}%", fontFamily = DigitFonts.Mono, fontSize = 11.sp)
                         }
                     }
                 },
                 confirmButton = {
                     TextButton(enabled = !ui.isDownloadingUpdate, onClick = vm::downloadAndInstallUpdate) {
-                        Text(when { ui.downloadedApk != null -> "Install Now"; rel.apkDownloadUrl != null -> "Download & Install"; else -> "Open Release" }, fontFamily = DigitFonts.Mono, fontWeight = FontWeight.ExtraBold, color = Color(0xFFFFB200))
+                        Text(when { ui.downloadedApk != null -> "Install Now"; rel.apkDownloadUrl != null -> "Download & Install"; else -> "Open Release" }, fontFamily = DigitFonts.Mono, fontWeight = FontWeight.ExtraBold, color = chromeAccent)
                     }
                 },
                 dismissButton = {
@@ -300,10 +329,11 @@ private fun DigitApp(ui: DigitUiState, vm: DigitViewModel, onBind: (Digit3DView)
         ) {
             ui.toastMessage?.let { msg ->
                 Row(
-                    Modifier.clip(RoundedCornerShape(999.dp)).background(Color(0xE816181F)).padding(horizontal = 16.dp, vertical = 8.dp),
+                    Modifier.clip(RoundedCornerShape(999.dp)).background(chromeSurface).padding(horizontal = 14.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    Box(Modifier.size(7.dp).clip(CircleShape).background(chromeAccent))
                     Text(msg, fontFamily = DigitFonts.Mono, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp, color = Color.White)
                     if (ui.undoDeleteAvailable) {
                         Text(
@@ -311,7 +341,7 @@ private fun DigitApp(ui: DigitUiState, vm: DigitViewModel, onBind: (Digit3DView)
                             fontFamily = DigitFonts.Mono,
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 11.sp,
-                            color = Color(0xFFFFB200),
+                            color = chromeAccent,
                             modifier = Modifier.clickable { vm.undoDeleteHistory() }
                         )
                     }

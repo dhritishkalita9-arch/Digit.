@@ -1,15 +1,21 @@
 package io.github.dhritishkalita.digit.ui
 
 import android.view.View
-import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -20,21 +26,27 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -47,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.dhritishkalita.digit.data.DigitMaterial
 import io.github.dhritishkalita.digit.engine.AngleUnit
+import kotlin.math.abs
 
 @Composable
 fun KeypadView(
@@ -54,6 +67,8 @@ fun KeypadView(
     angleUnit: AngleUnit,
     floatingMode: Boolean,
     scientificExpanded: Boolean,
+    trayTab: TrayTab,
+    hasMemory: Boolean,
     canUndo: Boolean,
     canRedo: Boolean,
     compactHeight: Boolean = false,
@@ -64,6 +79,7 @@ fun KeypadView(
     onSmartParen: (View) -> Unit,
     onNegate: (View) -> Unit,
     onInsertToken: (String, View) -> Unit,
+    onQuickAction: (String, View) -> Unit,
     onBackspace: (View) -> Unit,
     onClear: (View) -> Unit,
     onClearHistory: (View) -> Unit,
@@ -76,92 +92,241 @@ fun KeypadView(
     onMemoryRecall: (View) -> Unit,
     onToggleAngle: (View) -> Unit,
     onToggleScientific: (View) -> Unit,
+    onSelectTrayTab: (TrayTab, View) -> Unit,
+    onCycleMaterial: (Int, View) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val view = LocalView.current
     val isDark = material.isDarkBackdrop
     val keyH: Dp = if (compactHeight) 42.dp else 56.dp
-    val sciH: Dp = if (compactHeight) 30.dp else 34.dp
+    val sciH: Dp = if (compactHeight) 31.dp else 36.dp
     val gap: Dp = if (compactHeight) 4.dp else 6.dp
 
     val tileBg = if (isDark) Color.White.copy(alpha = 0.085f) else Color.Black.copy(alpha = 0.065f)
     val tileBorder = if (isDark) Color.White.copy(alpha = 0.11f) else Color.Black.copy(alpha = 0.09f)
-    val sciBg = if (isDark) Color.White.copy(alpha = 0.09f) else Color.Black.copy(alpha = 0.08f)
+    val sciBg = if (isDark) Color.White.copy(alpha = 0.095f) else Color.Black.copy(alpha = 0.075f)
+    val accent = material.equalsColor.let { eq ->
+        if (!isDark && eq.luminance() > 0.72f) material.primaryText
+        else if (isDark && eq.luminance() < 0.22f) material.operatorColor
+        else eq
+    }
+    val onAccent = if (accent.luminance() > 0.52f) Color(0xFF14151A) else Color.White
 
     val keyBg = if (floatingMode) Color.Transparent else tileBg
     val keyBorder = if (floatingMode) Color.Transparent else tileBorder
     val opBg = if (floatingMode) Color.Transparent else {
-        val lum = material.operatorColor.red * 0.299f + material.operatorColor.green * 0.587f + material.operatorColor.blue * 0.114f
-        if (!isDark && lum > 0.75f) Color.Black.copy(alpha = 0.15f) else material.operatorColor.copy(alpha = 0.19f)
+        if (!isDark && material.operatorColor.luminance() > 0.75f) Color.Black.copy(alpha = 0.15f)
+        else material.operatorColor.copy(alpha = 0.19f)
     }
-    val opFg = {
-        val col = material.operatorColor
-        val lum = col.red * 0.299f + col.green * 0.587f + col.blue * 0.114f
-        if (!floatingMode && !isDark && lum > 0.75f) Color(0xFF222226) else col
-    }()
+    val opFg = if (!floatingMode && !isDark && material.operatorColor.luminance() > 0.75f) {
+        Color(0xFF222226)
+    } else material.operatorColor
     val eqBg = if (floatingMode) Color.Transparent else material.equalsColor
     val eqFg = if (floatingMode) material.equalsColor else {
-        if (material.equalsColor.red * 0.299f + material.equalsColor.green * 0.587f + material.equalsColor.blue * 0.114f > 0.55f)
-            Color(0xFF141418) else Color.White
+        if (material.equalsColor.luminance() > 0.55f) Color(0xFF141418) else Color.White
     }
+
+    // Animated double-chevron spring state
+    val chevronSpread by animateDpAsState(
+        targetValue = if (scientificExpanded) 4.dp else 0.dp,
+        animationSpec = spring(dampingRatio = 0.52f, stiffness = 560f),
+        label = "chevSpread"
+    )
+    val chevronFlip by animateFloatAsState(
+        targetValue = if (scientificExpanded) 180f else 0f,
+        animationSpec = spring(dampingRatio = 0.58f, stiffness = 520f),
+        label = "chevFlip"
+    )
+
+    var dragX by remember { mutableFloatStateOf(0f) }
+    var dragY by remember { mutableFloatStateOf(0f) }
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .animateContentSize(spring(stiffness = Spring.StiffnessMediumLow))
             .padding(horizontal = 20.dp, vertical = if (compactHeight) 4.dp else 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Box(
+        // Minimal floating left-aligned double-chevron pill above C (tap or swipe up/down for tray, left/right to cycle 3D themes!)
+        Row(
             modifier = Modifier
-                .clip(RoundedCornerShape(999.dp))
-                .clickable { onToggleScientific(view) }
-                .padding(horizontal = 18.dp, vertical = 6.dp)
-                .semantics {
-                    role = Role.Button
-                    contentDescription = if (scientificExpanded) "Hide extra tools" else "Show scientific and edit tools"
+                .fillMaxWidth()
+                .padding(bottom = if (compactHeight) 2.dp else 5.dp)
+                .pointerInput(scientificExpanded) {
+                    detectDragGestures(
+                        onDragStart = { dragX = 0f; dragY = 0f },
+                        onDragEnd = {
+                            if (abs(dragY) > abs(dragX) && abs(dragY) > 28f) {
+                                if (dragY < -28f && !scientificExpanded) onToggleScientific(view)
+                                else if (dragY > 28f && scientificExpanded) onToggleScientific(view)
+                            } else if (abs(dragX) > 48f) {
+                                onCycleMaterial(if (dragX < 0f) 1 else -1, view)
+                            }
+                            dragX = 0f; dragY = 0f
+                        },
+                        onDrag = { _, amount ->
+                            dragX += amount.x
+                            dragY += amount.y
+                        }
+                    )
                 },
-            contentAlignment = Alignment.Center
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .width(if (scientificExpanded) 42.dp else 30.dp)
-                    .height(3.dp)
                     .clip(RoundedCornerShape(999.dp))
-                    .background(material.primaryText.copy(alpha = if (scientificExpanded) 0.45f else 0.24f))
-            )
-        }
+                    .background(if (scientificExpanded) accent.copy(alpha = 0.16f) else material.primaryText.copy(alpha = 0.06f))
+                    .border(
+                        1.dp,
+                        if (scientificExpanded) accent.copy(alpha = 0.45f) else material.primaryText.copy(alpha = 0.10f),
+                        RoundedCornerShape(999.dp)
+                    )
+                    .clickable { onToggleScientific(view) }
+                    .padding(horizontal = 11.dp, vertical = 5.dp)
+                    .semantics {
+                        role = Role.Button
+                        contentDescription = if (scientificExpanded) "Hide extra tools" else "Show scientific and quick tools"
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Box(Modifier.size(width = 14.dp, height = 18.dp), contentAlignment = Alignment.Center) {
+                        Icon(
+                            CalcIcons.ChevronUp,
+                            contentDescription = null,
+                            tint = if (scientificExpanded) accent else material.primaryText.copy(alpha = 0.72f),
+                            modifier = Modifier
+                                .size(12.dp)
+                                .offset(y = (-4).dp - chevronSpread * 0.25f)
+                                .graphicsLayer { rotationZ = chevronFlip }
+                        )
+                        Icon(
+                            CalcIcons.ChevronDown,
+                            contentDescription = null,
+                            tint = if (scientificExpanded) accent else material.primaryText.copy(alpha = 0.72f),
+                            modifier = Modifier
+                                .size(12.dp)
+                                .offset(y = 4.dp + chevronSpread * 0.25f)
+                                .graphicsLayer { rotationZ = chevronFlip }
+                        )
+                    }
+                    if (scientificExpanded) {
+                        Box(Modifier.size(5.dp).clip(CircleShape).background(accent))
+                    }
+                }
+            }
 
-        if (scientificExpanded) {
-            Column(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    ToolChip("Undo", if (canUndo) material.primaryText else material.primaryText.copy(alpha = 0.3f), sciBg, sciH, Modifier.weight(1f)) { if (canUndo) onUndo(view) }
-                    ToolChip("Redo", if (canRedo) material.primaryText else material.primaryText.copy(alpha = 0.3f), sciBg, sciH, Modifier.weight(1f)) { if (canRedo) onRedo(view) }
-                    ToolChip("Copy", material.primaryText, sciBg, sciH, Modifier.weight(1f)) { onCopy(view) }
-                    ToolChip("Paste", material.primaryText, sciBg, sciH, Modifier.weight(1f)) { onPaste(view) }
-                    ToolChip("M+", material.primaryText, sciBg, sciH, Modifier.weight(1f)) { onMemoryAdd(view) }
-                    ToolChip("MR", material.primaryText, sciBg, sciH, Modifier.weight(1f)) { onMemoryRecall(view) }
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    ToolChip(angleUnit.name, material.equalsColor, sciBg, sciH, Modifier.weight(1f)) { onToggleAngle(view) }
-                    ToolChip("sin", material.primaryText, sciBg, sciH, Modifier.weight(1f)) { onInsertToken("sin(", view) }
-                    ToolChip("cos", material.primaryText, sciBg, sciH, Modifier.weight(1f)) { onInsertToken("cos(", view) }
-                    ToolChip("tan", material.primaryText, sciBg, sciH, Modifier.weight(1f)) { onInsertToken("tan(", view) }
-                    ToolChip("ln", material.primaryText, sciBg, sciH, Modifier.weight(1f)) { onInsertToken("ln(", view) }
-                    ToolChip("log", material.primaryText, sciBg, sciH, Modifier.weight(1f)) { onInsertToken("log(", view) }
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    ToolChip("√", material.primaryText, sciBg, sciH, Modifier.weight(1f)) { onInsertToken("√(", view) }
-                    ToolChip("π", material.primaryText, sciBg, sciH, Modifier.weight(1f)) { onInsertToken("π", view) }
-                    ToolChip("e", material.primaryText, sciBg, sciH, Modifier.weight(1f)) { onInsertToken("e", view) }
-                    ToolChip("^", material.primaryText, sciBg, sciH, Modifier.weight(1f)) { onOperator("^", view) }
-                    ToolChip("( )", material.primaryText, sciBg, sciH, Modifier.weight(1f)) { onSmartParen(view) }
-                    ToolChip("x!", material.primaryText, sciBg, sciH, Modifier.weight(1f)) { onInsertToken("!", view) }
+            if (angleUnit == AngleUnit.RAD && (!scientificExpanded || trayTab != TrayTab.SCI)) {
+                Text(
+                    text = angleUnit.name,
+                    fontFamily = DigitFonts.Mono,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 10.sp,
+                    letterSpacing = 0.8.sp,
+                    color = if (angleUnit == AngleUnit.RAD) onAccent else material.primaryText.copy(alpha = 0.74f),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(if (angleUnit == AngleUnit.RAD) accent else material.primaryText.copy(alpha = 0.08f))
+                        .clickable { onToggleAngle(view) }
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                )
+            }
+
+            Spacer(Modifier.weight(1f))
+
+            if (scientificExpanded) {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(material.primaryText.copy(alpha = 0.07f))
+                        .padding(2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    TrayTab.entries.forEach { tab ->
+                        val active = tab == trayTab
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(if (active) accent else Color.Transparent)
+                                .clickable { onSelectTrayTab(tab, view) }
+                                .padding(horizontal = 9.dp, vertical = 4.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                tab.label,
+                                fontFamily = DigitFonts.Mono,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 9.5.sp,
+                                letterSpacing = 0.7.sp,
+                                color = if (active) onAccent else material.primaryText.copy(alpha = 0.62f)
+                            )
+                        }
+                    }
                 }
             }
         }
 
-        Spacer(Modifier.height(if (compactHeight) 2.dp else 6.dp))
+        // Smooth expandable SCI / EDIT / QUICK tray
+        AnimatedVisibility(
+            visible = scientificExpanded,
+            enter = expandVertically(spring(dampingRatio = 0.72f, stiffness = 420f)) + fadeIn(),
+            exit = shrinkVertically(spring(dampingRatio = 0.82f, stiffness = 460f)) + fadeOut()
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                when (trayTab) {
+                    TrayTab.SCI -> {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            ToolChip(angleUnit.name, accent, sciBg, sciH, Modifier.weight(1f)) { onToggleAngle(view) }
+                            ToolChip("sin", material.primaryText, sciBg, sciH, Modifier.weight(1f)) { onInsertToken("sin(", view) }
+                            ToolChip("cos", material.primaryText, sciBg, sciH, Modifier.weight(1f)) { onInsertToken("cos(", view) }
+                            ToolChip("tan", material.primaryText, sciBg, sciH, Modifier.weight(1f)) { onInsertToken("tan(", view) }
+                            ToolChip("ln", material.primaryText, sciBg, sciH, Modifier.weight(1f)) { onInsertToken("ln(", view) }
+                            ToolChip("log", material.primaryText, sciBg, sciH, Modifier.weight(1f)) { onInsertToken("log(", view) }
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            ToolChip("√", material.primaryText, sciBg, sciH, Modifier.weight(1f)) { onInsertToken("√(", view) }
+                            ToolChip("π", material.primaryText, sciBg, sciH, Modifier.weight(1f)) { onInsertToken("π", view) }
+                            ToolChip("e", material.primaryText, sciBg, sciH, Modifier.weight(1f)) { onInsertToken("e", view) }
+                            ToolChip("^", material.primaryText, sciBg, sciH, Modifier.weight(1f)) { onOperator("^", view) }
+                            ToolChip("( )", material.primaryText, sciBg, sciH, Modifier.weight(1f)) { onSmartParen(view) }
+                            ToolChip("x!", material.primaryText, sciBg, sciH, Modifier.weight(1f)) { onInsertToken("!", view) }
+                        }
+                    }
+                    TrayTab.EDIT -> {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            ToolChip("Undo", if (canUndo) material.primaryText else material.primaryText.copy(alpha = 0.30f), sciBg, sciH, Modifier.weight(1f)) { if (canUndo) onUndo(view) }
+                            ToolChip("Redo", if (canRedo) material.primaryText else material.primaryText.copy(alpha = 0.30f), sciBg, sciH, Modifier.weight(1f)) { if (canRedo) onRedo(view) }
+                            ToolChip("Copy", material.primaryText, sciBg, sciH, Modifier.weight(1f)) { onCopy(view) }
+                            ToolChip("Paste", material.primaryText, sciBg, sciH, Modifier.weight(1f)) { onPaste(view) }
+                            ToolChip("M+", material.primaryText, sciBg, sciH, Modifier.weight(1f)) { onMemoryAdd(view) }
+                            ToolChip("MR", if (hasMemory) accent else material.primaryText.copy(alpha = 0.45f), sciBg, sciH, Modifier.weight(1f), showDot = hasMemory, dotColor = accent) { onMemoryRecall(view) }
+                        }
+                    }
+                    TrayTab.QUICK -> {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            ToolChip("+18%", accent, sciBg, sciH, Modifier.weight(1f)) { onQuickAction("gst18", view) }
+                            ToolChip("+10%", material.primaryText, sciBg, sciH, Modifier.weight(1f)) { onQuickAction("tip10", view) }
+                            ToolChip("+15%", material.primaryText, sciBg, sciH, Modifier.weight(1f)) { onQuickAction("tip15", view) }
+                            ToolChip("−20%", material.primaryText, sciBg, sciH, Modifier.weight(1f)) { onQuickAction("disc20", view) }
+                            ToolChip("−50%", material.primaryText, sciBg, sciH, Modifier.weight(1f)) { onQuickAction("disc50", view) }
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            ToolChip("km→mi", material.primaryText, sciBg, sciH, Modifier.weight(1f)) { onQuickAction("km_mi", view) }
+                            ToolChip("mi→km", material.primaryText, sciBg, sciH, Modifier.weight(1f)) { onQuickAction("mi_km", view) }
+                            ToolChip("°C→°F", material.primaryText, sciBg, sciH, Modifier.weight(1f)) { onQuickAction("c_f", view) }
+                            ToolChip("°F→°C", material.primaryText, sciBg, sciH, Modifier.weight(1f)) { onQuickAction("f_c", view) }
+                            ToolChip("kg→lb", material.primaryText, sciBg, sciH, Modifier.weight(1f)) { onQuickAction("kg_lb", view) }
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(if (compactHeight) 2.dp else 4.dp))
 
         KeyRow(gap) {
             DigitKey("C", null, material.primaryText.copy(alpha = 0.84f), keyBg, keyBorder, keyH, 28.sp, "Clear", { onClear(view) }, { onClearHistory(view) }, Modifier.weight(1f))
@@ -205,17 +370,39 @@ private fun KeyRow(gap: Dp, content: @Composable RowScope.() -> Unit) =
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically, content = content)
 
 @Composable
-private fun ToolChip(label: String, color: Color, bg: Color, height: Dp, modifier: Modifier, onClick: () -> Unit) {
+private fun ToolChip(
+    label: String,
+    color: Color,
+    bg: Color,
+    height: Dp,
+    modifier: Modifier,
+    showDot: Boolean = false,
+    dotColor: Color = color,
+    onClick: () -> Unit
+) {
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.90f else 1f, spring(dampingRatio = 0.5f, stiffness = 650f), label = "tc")
     Box(
-        modifier = modifier.height(height).graphicsLayer { scaleX = scale; scaleY = scale }
-            .clip(RoundedCornerShape(10.dp)).background(bg)
+        modifier = modifier
+            .height(height)
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .clip(RoundedCornerShape(11.dp))
+            .background(bg)
             .clickable(interactionSource = src, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Text(label, fontFamily = DigitFonts.Mono, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp, color = color)
+        Text(label, fontFamily = DigitFonts.Mono, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp, color = color, maxLines = 1)
+        if (showDot) {
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(5.dp)
+                    .size(5.dp)
+                    .clip(CircleShape)
+                    .background(dotColor)
+            )
+        }
     }
 }
 

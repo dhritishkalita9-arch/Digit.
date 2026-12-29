@@ -43,6 +43,12 @@ import java.math.BigDecimal
 import java.text.DecimalFormatSymbols
 import java.util.Locale
 
+enum class TrayTab(val label: String) {
+    SCI("SCI"),
+    EDIT("EDIT"),
+    QUICK("QUICK")
+}
+
 @Immutable
 data class DigitUiState(
     val materials: List<DigitMaterial> = DigitThemeCatalog.all,
@@ -71,10 +77,11 @@ data class DigitUiState(
     val motionParallaxEnabled: Boolean = true,
     val livePreviewEnabled: Boolean = false,
     val scientificExpanded: Boolean = false,
+    val trayTab: TrayTab = TrayTab.SCI,
     val selectedAppIcon: String = "digit",
     val sessionCount: Int = 1,
     val history: List<HistoryItem> = emptyList(),
-    val appVersion: String = "1.0.0",
+    val appVersion: String = "1.1.0",
     val githubRepo: String = GitHubUpdater.DEFAULT_GITHUB_REPO,
     val autoCheckUpdates: Boolean = true,
     val isCheckingUpdate: Boolean = false,
@@ -252,6 +259,7 @@ class DigitViewModel(
         val s = _state.value
         val base = if (s.justEvaluated) "" else s.expression
         val pos = if (s.justEvaluated) 0 else s.cursor
+        lastEvaluatedInput = null
         updateExpression(base.substring(0, pos) + d + base.substring(pos), pos + d.length)
         bumpPulse()
     }
@@ -343,8 +351,8 @@ class DigitViewModel(
         }
         val before = base.substring(0, pos)
         val after = base.substring(pos)
-        // Find the operand right before the cursor (handles wrapped (−num) even when cursor is right after ')')
-        val wrappedNegMatch = Regex("""\(−(\d+(?:[.,]\d+)?)\)$""").find(before)
+        // Find the operand right before the cursor (handles wrapped (−num) and (−num%) even when cursor is right after ')')
+        val wrappedNegMatch = Regex("""\(−(\d+(?:[.,]\d+)?%?)\)$""").find(before)
         if (wrappedNegMatch != null) {
             val start = wrappedNegMatch.range.first
             val innerNum = wrappedNegMatch.groupValues[1]
@@ -361,7 +369,7 @@ class DigitViewModel(
                 val rest = after.substring(tailDigits.length)
                 ("−$before$tailDigits$rest") to (pos + 1)
             }
-            before[opIdx] == '−' && (opIdx == 0 || before[opIdx - 1] == '(') -> {
+            before[opIdx] == '−' && (opIdx == 0 || before[opIdx - 1] in ops) -> {
                 val isWrapped = opIdx > 0 && before[opIdx - 1] == '('
                 val prefix = if (isWrapped) before.substring(0, opIdx - 1) else before.substring(0, opIdx)
                 val numLeft = before.substring(opIdx + 1)
@@ -390,10 +398,96 @@ class DigitViewModel(
         hapticEngine.perform(HapticStyle.MICRO_TICK, view)
         pushUndo()
         val s = _state.value
-        val base = if (s.justEvaluated) "" else s.expression
-        val pos = if (s.justEvaluated) 0 else s.cursor
+        val chainPostfix = token == "!" && s.justEvaluated
+        val base = when {
+            chainPostfix -> lastEvaluatedInput ?: s.expression
+            s.justEvaluated -> ""
+            else -> s.expression
+        }
+        val pos = if (chainPostfix) base.length else if (s.justEvaluated) 0 else s.cursor
+        lastEvaluatedInput = null
         updateExpression(base.substring(0, pos) + token + base.substring(pos), pos + token.length)
         bumpPulse()
+    }
+
+    fun onQuickAction(actionId: String, view: View? = null) {
+        val s = _state.value
+        val raw = if (s.justEvaluated) (lastEvaluatedInput ?: s.expression) else s.expression
+        val clean = raw.trim()
+        if (clean.isEmpty()) {
+            showToast("Enter a number first")
+            return
+        }
+        val simpleNum = clean.all { it.isDigit() || it == '.' || it == ',' }
+        val wrapped = if (simpleNum) clean else "($clean)"
+        val expr = when (actionId) {
+            "gst18" -> "$wrapped+18%"
+            "tip10" -> "$wrapped+10%"
+            "tip15" -> "$wrapped+15%"
+            "disc20" -> "$wrapped−20%"
+            "disc50" -> "$wrapped−50%"
+            "km_mi" -> "$wrapped×0.621371"
+            "mi_km" -> "$wrapped×1.60934"
+            "c_f" -> "$wrapped×1.8+32"
+            "f_c" -> "($clean−32)÷1.8"
+            "kg_lb" -> "$wrapped×2.20462"
+            else -> return
+        }
+        pushUndo()
+        lastEvaluatedInput = null
+        lastEvaluatedExpression = null
+        updateExpression(expr, expr.length, justEvaluated = false)
+        onEquals(view)
+    }
+
+    fun onPromoteLivePreview(view: View? = null) {
+        val s = _state.value
+        if (s.expression.isBlank() || s.isLivePreviewError) return
+        val outcome = mathEngine.evaluate(s.expression, s.angleUnit, Locale.getDefault())
+        if (outcome !is EvalOutcome.Success) return
+        val promoted = CalcNumberFormatter.formatForHistoryInput(outcome.value, Locale.getDefault())
+        soundEngine.playEdit()
+        hapticEngine.perform(HapticStyle.MICRO_TICK, view)
+        pushUndo()
+        lastEvaluatedInput = null
+        lastEvaluatedExpression = null
+        updateExpression(promoted, promoted.length, justEvaluated = false, sceneOverride = outcome.compactFormatted, highlighted = true)
+        bumpPulse()
+    }
+
+    fun onMemoryPeek(view: View? = null) {
+        val mem = _state.value.memoryValue ?: return
+        val formatted = runCatching { CalcNumberFormatter.format(BigDecimal(mem), Locale.getDefault()) }.getOrDefault(mem)
+        soundEngine.playEdit()
+        hapticEngine.perform(HapticStyle.MICRO_TICK, view)
+        showToast("M = $formatted (hold to clear)")
+    }
+
+    fun moveCursorBy(delta: Int) {
+        onCursorChanged(_state.value.cursor + delta)
+    }
+
+    fun moveCursorTo(pos: Int) {
+        onCursorChanged(pos)
+    }
+
+    fun setTrayTab(tab: TrayTab, view: View? = null) {
+        if (_state.value.trayTab == tab) return
+        soundEngine.playEdit()
+        hapticEngine.perform(HapticStyle.MICRO_TICK, view)
+        _state.update { it.copy(trayTab = tab) }
+    }
+
+    fun cycleMaterial(step: Int, view: View? = null) {
+        val available = DigitThemeCatalog.all.filter { !it.requiresUnlock || _state.value.hasUnlockedToybox }
+        if (available.isEmpty()) return
+        val idx = available.indexOfFirst { it.id == _state.value.currentMaterial.id }.coerceAtLeast(0)
+        val next = available[(idx + step + available.size) % available.size]
+        soundEngine.playEdit()
+        hapticEngine.perform(HapticStyle.OPERATOR, view)
+        _state.update { it.copy(currentMaterial = next) }
+        persist(includeHistory = false)
+        showToast(next.name)
     }
 
     fun onBackspace(view: View? = null) {
@@ -402,7 +496,11 @@ class DigitViewModel(
         soundEngine.playDelete()
         hapticEngine.perform(HapticStyle.MICRO_TICK, view)
         pushUndo()
-        updateExpression(s.expression.removeRange(s.cursor - 1, s.cursor), s.cursor - 1)
+        val before = s.expression.substring(0, s.cursor)
+        val tokenMatch = listOf("sin(", "cos(", "tan(", "log(", "ln(", "abs(", "√(").firstOrNull { before.endsWith(it) }
+        val delLen = tokenMatch?.length ?: 1
+        lastEvaluatedInput = null
+        updateExpression(s.expression.removeRange(s.cursor - delLen, s.cursor), s.cursor - delLen)
     }
 
     fun onClear(view: View? = null) {
@@ -804,6 +902,16 @@ class DigitViewModel(
         _state.update { st -> st.copy(history = st.history.filter { it.pinned }) }
         persist(includeHistory = true)
         showToast("Cleared ${unpinned.size} entries", undoAvailable = true)
+    }
+
+    fun copyFullHistoryTape(items: List<HistoryItem>, view: View? = null) {
+        if (items.isEmpty()) return
+        val text = items.joinToString("\n") { "${it.expression} = ${it.result}" }
+        (appContext.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
+            .setPrimaryClip(ClipData.newPlainText("Digit. History Tape", text))
+        soundEngine.playCopy()
+        hapticEngine.perform(HapticStyle.COPY_SNAP, view)
+        showToast("Copied ${items.size} entries")
     }
 
     fun restoreHistoryExpression(item: HistoryItem) {
