@@ -270,6 +270,7 @@ class Digit3DRenderer(
         val text = sanitize(displayText)
         val gap = 0.28f
         var totalW = 0f
+        var maxYAbs = 4.1f
         val widths = FloatArray(text.length)
         val visible = BooleanArray(text.length)
         for (i in text.indices) {
@@ -279,7 +280,10 @@ class Digit3DRenderer(
             visible[i] = isVis
             val w = when {
                 ch == ' ' -> 1.2f
-                m != null -> m.width
+                m != null -> {
+                    maxYAbs = max(maxYAbs, max(abs(m.minY), abs(m.maxY)))
+                    m.width
+                }
                 else -> 0f
             }
             widths[i] = w
@@ -291,7 +295,7 @@ class Digit3DRenderer(
         val halfW = camZ * tan(Math.toRadians((fov * 0.5f).toDouble())).toFloat() * aspect
         val halfH = camZ * tan(Math.toRadians((fov * 0.5f).toDouble())).toFloat()
         val fitW = if (totalW > 0.01f) (halfW * 1.72f) / totalW else 1f
-        val fitH = (halfH * 1.56f) / 8.0f
+        val fitH = (halfH * 0.78f) / maxYAbs
         val fit = minOf(fitW, fitH, 1.32f) * eScale * sScale * bScale
 
         val yaw = spinYaw + yawOffset + effTx * 13f
@@ -574,9 +578,11 @@ class Digit3DRenderer(
             uniform mat4 uMvp;
             uniform mat4 uModel;
             out vec3 vWorldPos;
+            out vec3 vLocalPos;
             out vec3 vNormal;
             out vec2 vUv;
             void main() {
+                vLocalPos = aPos;
                 vWorldPos = (uModel * vec4(aPos, 1.0)).xyz;
                 vNormal = normalize(mat3(uModel) * aNormal);
                 vUv = aUv;
@@ -587,6 +593,7 @@ class Digit3DRenderer(
         private const val GLYPH_FRAG = """#version 300 es
             precision highp float;
             in vec3 vWorldPos;
+            in vec3 vLocalPos;
             in vec3 vNormal;
             in vec2 vUv;
             out vec4 fragColor;
@@ -644,8 +651,8 @@ class Digit3DRenderer(
                     return;
                 }
                 if (uMode == 4) {
-                    float hatchA = step(0.42, fract((vUv.x + vUv.y) * 20.0));
-                    float hatchB = step(0.48, fract((vUv.x - vUv.y) * 20.0));
+                    float hatchA = step(0.42, fract((vLocalPos.x + vLocalPos.y) * 2.4));
+                    float hatchB = step(0.48, fract((vLocalPos.x - vLocalPos.y) * 2.4));
                     float shade = NdotL * 0.82 + bevelAO * 0.18;
                     float ink = (1.0 - shade) * (hatchA * 0.55 + (1.0 - bevelAO) * hatchB * 0.65);
                     vec3 paper = mix(vec3(0.96, 0.96, 0.94), vec3(0.11, 0.11, 0.13), clamp(ink, 0.0, 1.0));

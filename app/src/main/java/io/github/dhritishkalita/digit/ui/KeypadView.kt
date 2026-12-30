@@ -426,11 +426,11 @@ private fun DigitKey(
         contentAlignment = Alignment.Center
     ) {
         if (label != null) {
-            val isMonoOp = label in setOf("÷", "×", "−", "+", "=", "%")
+            val isOp = label in setOf("÷", "×", "−", "+", "=", "%")
             Text(
                 text = label,
-                fontFamily = if (isMonoOp) DigitFonts.Mono else DigitFonts.Display,
-                fontWeight = if (isMonoOp) FontWeight.ExtraBold else FontWeight.Bold,
+                fontFamily = DigitFonts.Mono,
+                fontWeight = if (isOp) FontWeight.ExtraBold else FontWeight.Bold,
                 fontSize = fontSize,
                 color = color,
                 letterSpacing = 0.0.sp

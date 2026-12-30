@@ -81,7 +81,7 @@ data class DigitUiState(
     val selectedAppIcon: String = "digit",
     val sessionCount: Int = 1,
     val history: List<HistoryItem> = emptyList(),
-    val appVersion: String = "1.1.0",
+    val appVersion: String = "1.2.0",
     val githubRepo: String = GitHubUpdater.DEFAULT_GITHUB_REPO,
     val autoCheckUpdates: Boolean = true,
     val isCheckingUpdate: Boolean = false,

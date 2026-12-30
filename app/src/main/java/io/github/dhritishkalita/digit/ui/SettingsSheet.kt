@@ -127,8 +127,8 @@ fun SettingsSheet(
                 Box(Modifier.width(60.dp).height(92.dp).clip(RoundedCornerShape(12.dp)).border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(12.dp))) {
                     BackdropPreview(mat, Modifier.fillMaxSize())
                     Column(Modifier.fillMaxSize().padding(vertical = 8.dp, horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween) {
-                        Text("5+12%", fontFamily = DigitFonts.Display, fontWeight = FontWeight.Bold, fontSize = 7.5.sp, color = mat.primaryText.copy(alpha = 0.85f))
-                        Text("12%", fontFamily = DigitFonts.Display, fontWeight = FontWeight.Bold, fontSize = 17.sp, color = mat.previewAccent)
+                        Text("5+12%", fontFamily = DigitFonts.Mono, fontWeight = FontWeight.Bold, fontSize = 7.sp, color = mat.primaryText.copy(alpha = 0.85f))
+                        Text("12%", fontFamily = DigitFonts.Hero3D, fontWeight = FontWeight.Black, fontSize = 24.sp, color = mat.previewAccent)
                         MiniDots(mat, 3.5f)
                     }
                 }
@@ -227,13 +227,13 @@ private fun ThemePreviewCard(mat: DigitMaterial, selected: Boolean, locked: Bool
             BackdropPreview(mat, Modifier.fillMaxSize())
             Column(Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 9.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("5+12%", fontFamily = DigitFonts.Display, fontWeight = FontWeight.Bold, fontSize = 8.5.sp, color = mat.primaryText.copy(alpha = 0.78f))
+                    Text("5+12%", fontFamily = DigitFonts.Mono, fontWeight = FontWeight.Bold, fontSize = 8.sp, color = mat.primaryText.copy(alpha = 0.78f))
                     if (locked) Text("500", fontFamily = DigitFonts.Mono, fontWeight = FontWeight.ExtraBold, fontSize = 8.sp, color = Color.White, modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(Color.Black.copy(alpha = 0.62f)).padding(horizontal = 4.dp, vertical = 1.dp))
                     else if (mat.isNew) Text("NEW", fontFamily = DigitFonts.Mono, fontWeight = FontWeight.ExtraBold, fontSize = 7.sp, color = Color.Black, modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(Color(0xFFC6F135)).padding(horizontal = 4.dp, vertical = 1.dp))
                 }
                 Box(contentAlignment = Alignment.Center) {
-                    Text("12%", fontFamily = DigitFonts.Display, fontWeight = FontWeight.Bold, fontSize = 25.sp, color = Color.Black.copy(alpha = if (mat.isLightBackdrop) 0.16f else 0.35f), modifier = Modifier.padding(start = 2.dp, top = 2.dp))
-                    Text("12%", fontFamily = DigitFonts.Display, fontWeight = FontWeight.Bold, fontSize = 25.sp, color = mat.previewAccent)
+                    Text("12%", fontFamily = DigitFonts.Hero3D, fontWeight = FontWeight.Black, fontSize = 35.sp, color = Color.Black.copy(alpha = if (mat.isLightBackdrop) 0.16f else 0.35f), modifier = Modifier.padding(start = 2.dp, top = 2.dp))
+                    Text("12%", fontFamily = DigitFonts.Hero3D, fontWeight = FontWeight.Black, fontSize = 35.sp, color = mat.previewAccent)
                 }
                 MiniDots(mat, 5f)
             }

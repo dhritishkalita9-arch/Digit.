@@ -159,7 +159,7 @@ fun ReadoutView(
                 Text(
                     text = if (expression.isEmpty()) AnnotatedString(" ", SpanStyle(color = Color.Transparent)) else styled,
                     style = TextStyle(
-                        fontFamily = DigitFonts.Display,
+                        fontFamily = DigitFonts.Mono,
                         fontWeight = FontWeight.Bold,
                         fontSize = 20.sp,
                         letterSpacing = 0.2.sp,
