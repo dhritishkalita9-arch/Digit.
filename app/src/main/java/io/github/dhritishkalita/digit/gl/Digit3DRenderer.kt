@@ -68,15 +68,27 @@ class Digit3DRenderer(
     private var bgProg = 0
     private var edgeProg = 0
     private var particleProg = 0
+    private var shadowBlurProg = 0
+    private var shadowCompProg = 0
     private var quadVao = 0
     private var quadVbo = 0
     private var particleVao = 0
     private var particleVbo = 0
+    private var shadowFboA = 0
+    private var shadowTexA = 0
+    private var shadowFboB = 0
+    private var shadowTexB = 0
+    private var shadowReady = false
+    private val shadowRes = 512
+    private val shadowProj = FloatArray(16)
+    private val shadowVp = FloatArray(16)
 
     private val glyphs = HashMap<String, LoadedMesh>()
 
     private val proj = FloatArray(16)
     private val view = FloatArray(16)
+    private val shadowModel = FloatArray(16)
+    private val shadowMvp = FloatArray(16)
     private val model = FloatArray(16)
     private val mvp = FloatArray(16)
     private val vp = FloatArray(16)
@@ -90,6 +102,8 @@ class Digit3DRenderer(
     private var uBgTilt = 0; private var uBgCenter = 0
     private var uEdgeMvp = 0; private var uEdgeColor = 0
     private var uPartMvp = 0; private var uPartPointScale = 0
+    private var uBlurTex = 0; private var uBlurDir = 0
+    private var uCompTex = 0; private var uCompColor = 0; private var uCompStrength = 0
 
     private class Spark {
         var x = 0f; var y = 0f; var z = 0f
@@ -152,6 +166,8 @@ class Digit3DRenderer(
         bgProg = link(BG_VERT, BG_FRAG)
         edgeProg = link(EDGE_VERT, EDGE_FRAG)
         particleProg = link(PART_VERT, PART_FRAG)
+        shadowBlurProg = link(SHADOW_QUAD_VERT, SHADOW_BLUR_FRAG)
+        shadowCompProg = link(SHADOW_QUAD_VERT, SHADOW_COMP_FRAG)
 
         uMvp = GLES30.glGetUniformLocation(glyphProg, "uMvp")
         uModel = GLES30.glGetUniformLocation(glyphProg, "uModel")
@@ -178,8 +194,15 @@ class Digit3DRenderer(
         uPartMvp = GLES30.glGetUniformLocation(particleProg, "uMvp")
         uPartPointScale = GLES30.glGetUniformLocation(particleProg, "uPointScale")
 
+        uBlurTex = GLES30.glGetUniformLocation(shadowBlurProg, "uTex")
+        uBlurDir = GLES30.glGetUniformLocation(shadowBlurProg, "uDir")
+        uCompTex = GLES30.glGetUniformLocation(shadowCompProg, "uTex")
+        uCompColor = GLES30.glGetUniformLocation(shadowCompProg, "uColor")
+        uCompStrength = GLES30.glGetUniformLocation(shadowCompProg, "uStrength")
+
         initQuad()
         initParticles()
+        initShadowFbos()
 
         glyphs.clear()
         val keys = listOf(
@@ -294,9 +317,9 @@ class Digit3DRenderer(
 
         val halfW = camZ * tan(Math.toRadians((fov * 0.5f).toDouble())).toFloat() * aspect
         val halfH = camZ * tan(Math.toRadians((fov * 0.5f).toDouble())).toFloat()
-        val fitW = if (totalW > 0.01f) (halfW * 1.72f) / totalW else 1f
-        val fitH = (halfH * 0.78f) / maxYAbs
-        val fit = minOf(fitW, fitH, 1.32f) * eScale * sScale * bScale
+        val fitW = if (totalW > 0.01f) (halfW * 1.46f) / totalW else 1f
+        val fitH = (halfH * 0.72f) / maxYAbs
+        val fit = minOf(fitW, fitH, 1.15f) * eScale * sScale * bScale
 
         val yaw = spinYaw + yawOffset + effTx * 13f
         val pitch = spinPitch - effTy * 9f
@@ -316,6 +339,14 @@ class Digit3DRenderer(
         GLES30.glUniform1f(uMetalness, activeMaterial.metalness)
 
         val isWire = mode == 10 || mode == 16
+        val drawStudioShadow = shadowReady && activeMaterial.isLightBackdrop && mode !in setOf(8, 10, 16)
+        if (drawStudioShadow) {
+            renderBlurredStudioShadow(
+                text, visible, widths, totalW, gap, elapsed, fit, yaw, pitch,
+                hLeft, hBottom, hWidth, hHeight, mode, fov, camZ, shakeX, shakeY
+            )
+        }
+
         var cursorX = -totalW * 0.5f
         for (i in text.indices) {
             if (!visible[i]) continue
@@ -361,6 +392,154 @@ class Digit3DRenderer(
         }
 
         drawSparks(dt)
+    }
+
+    private fun renderBlurredStudioShadow(
+        text: String,
+        visible: BooleanArray,
+        widths: FloatArray,
+        totalW: Float,
+        gap: Float,
+        elapsed: Float,
+        fit: Float,
+        yaw: Float,
+        pitch: Float,
+        hLeft: Int,
+        hBottom: Int,
+        hWidth: Int,
+        hHeight: Int,
+        mode: Int,
+        fov: Float,
+        camZ: Float,
+        shakeX: Float,
+        shakeY: Float
+    ) {
+        // Compute a generous FULL-SCREEN padded perspective frustum so the shadow NEVER clips at hero edges!
+        val fullAspect = viewportW.toFloat() / viewportH.toFloat()
+        val halfHFull = camZ * tan(Math.toRadians((fov * 0.5f).toDouble())).toFloat()
+        val heroCenterX = hLeft + hWidth * 0.5f
+        val heroCenterY = hBottom + hHeight * 0.5f
+        val heroScale = hHeight.toFloat() / viewportH.toFloat()
+        // Map hero's world-space height directly into full-screen NDC without any box scissor!
+        val effHalfH = halfHFull / heroScale.coerceAtLeast(0.1f)
+        val effHalfW = effHalfH * fullAspect
+        val offsetYWorld = ((viewportH * 0.5f) - heroCenterY) / viewportH.toFloat() * 2f * effHalfH
+        val offsetXWorld = ((viewportW * 0.5f) - heroCenterX) / viewportW.toFloat() * 2f * effHalfW
+        val near = 0.5f
+        val nScale = near / camZ
+        Matrix.frustumM(
+            shadowProj, 0,
+            (-effHalfW + offsetXWorld) * nScale,
+            (effHalfW + offsetXWorld) * nScale,
+            (-effHalfH + offsetYWorld) * nScale,
+            (effHalfH + offsetYWorld) * nScale,
+            near, 60f
+        )
+        Matrix.multiplyMM(shadowVp, 0, shadowProj, 0, view, 0)
+
+        // 1. Stamp crisp glyph silhouette across the FULL padded screen space (zero border clipping!)
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, shadowFboA)
+        GLES30.glViewport(0, 0, shadowRes, shadowRes)
+        GLES30.glDisable(GLES30.GL_DEPTH_TEST)
+        GLES30.glDepthMask(false)
+        GLES30.glDisable(GLES30.GL_BLEND)
+        GLES30.glClearColor(0f, 0f, 0f, 0f)
+        GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+        GLES30.glUseProgram(edgeProg)
+        GLES30.glUniform4f(uEdgeColor, 1f, 1f, 1f, 1f)
+        var sCursorX = -totalW * 0.5f
+        for (i in text.indices) {
+            if (!visible[i]) continue
+            val ch = text[i]
+            val w = widths[i]
+            val cx = sCursorX + w * 0.5f
+            sCursorX += w + gap
+            val mesh = glyphFor(ch) ?: continue
+            val waveY = sin(elapsed * 1.15f + i * 0.42f) * 0.06f
+            Matrix.setIdentityM(shadowModel, 0)
+            Matrix.rotateM(shadowModel, 0, yaw, 0f, 1f, 0f)
+            Matrix.rotateM(shadowModel, 0, pitch, 1f, 0f, 0f)
+            Matrix.scaleM(shadowModel, 0, fit, fit, fit)
+            Matrix.translateM(shadowModel, 0, cx, waveY, 0f)
+            Matrix.multiplyMM(shadowMvp, 0, shadowVp, 0, shadowModel, 0)
+            GLES30.glUniformMatrix4fv(uEdgeMvp, 1, false, shadowMvp, 0)
+            GLES30.glBindVertexArray(mesh.vao)
+            GLES30.glDrawElements(GLES30.GL_TRIANGLES, mesh.indexCount, GLES30.GL_UNSIGNED_INT, 0)
+            GLES30.glBindVertexArray(0)
+        }
+
+        // 2. Single crisp tight separable Gaussian blur (keeps shadow sculpted, NOT muddy soot!)
+        val step = 1.55f / shadowRes.toFloat()
+        GLES30.glUseProgram(shadowBlurProg)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+        GLES30.glUniform1i(uBlurTex, 0)
+        GLES30.glBindVertexArray(quadVao)
+
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, shadowFboB)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, shadowTexA)
+        GLES30.glUniform2f(uBlurDir, step, 0f)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, shadowFboA)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, shadowTexB)
+        GLES30.glUniform2f(uBlurDir, 0f, step * fullAspect)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+
+        // 3. Composite seamlessly over the FULL viewport (ZERO hard horizontal/rectangular seam!)
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+        GLES30.glViewport(0, 0, viewportW, viewportH)
+        GLES30.glEnable(GLES30.GL_BLEND)
+        GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA)
+
+        val (sr, sg, sb, strength) = when (mode) {
+            1 -> floatArrayOf(0.46f, 0.21f, 0.01f, 0.68f)   // Solar Amber: warm sculpted umber
+            6 -> floatArrayOf(0.38f, 0.30f, 0.16f, 0.38f)   // Bullion: warm linen champagne
+            7 -> floatArrayOf(0.14f, 0.25f, 0.15f, 0.40f)   // Canopy: soft sage-forest
+            13 -> floatArrayOf(0.24f, 0.28f, 0.50f, 0.32f)  // Prism: cool indigo mist
+            4 -> floatArrayOf(0.14f, 0.14f, 0.16f, 0.28f)   // Crosshatch: pencil graphite
+            else -> floatArrayOf(0.12f, 0.12f, 0.16f, 0.32f)
+        }
+        GLES30.glUseProgram(shadowCompProg)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, shadowTexA)
+        GLES30.glUniform1i(uCompTex, 0)
+        GLES30.glUniform3f(uCompColor, sr, sg, sb)
+        GLES30.glUniform1f(uCompStrength, strength)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+        GLES30.glBindVertexArray(0)
+
+        // Restore hero viewport for crisp 3D glyph rendering
+        GLES30.glViewport(hLeft, hBottom, hWidth, hHeight)
+        GLES30.glDepthMask(true)
+        GLES30.glEnable(GLES30.GL_DEPTH_TEST)
+    }
+
+    private fun initShadowFbos() {
+        val fbos = IntArray(2)
+        val texs = IntArray(2)
+        GLES30.glGenFramebuffers(2, fbos, 0)
+        GLES30.glGenTextures(2, texs, 0)
+        for (i in 0..1) {
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, texs[i])
+            GLES30.glTexImage2D(
+                GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA, shadowRes, shadowRes, 0,
+                GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, null
+            )
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
+            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, fbos[i])
+            GLES30.glFramebufferTexture2D(GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0, GLES30.GL_TEXTURE_2D, texs[i], 0)
+            if (GLES30.glCheckFramebufferStatus(GLES30.GL_FRAMEBUFFER) != GLES30.GL_FRAMEBUFFER_COMPLETE) {
+                GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+                shadowReady = false
+                return
+            }
+        }
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+        shadowFboA = fbos[0]; shadowTexA = texs[0]
+        shadowFboB = fbos[1]; shadowTexB = texs[1]
+        shadowReady = true
     }
 
     private fun drawBackdrop(mode: Int, elapsed: Float, bg: FloatArray, cx: Float, cy: Float) {
@@ -621,23 +800,31 @@ class Digit3DRenderer(
                 vec3 L2 = normalize(vec3(-0.68, -0.32, 0.72));
 
                 float NdotL = max(dot(N, L), 0.0);
+                float wrap = max((dot(N, L) + 0.30) / 1.30, 0.0);
+                float hemi = N.y * 0.5 + 0.5;
+                float cavityAO = mix(0.60, 1.0, smoothstep(-0.88, 0.68, vLocalPos.z));
                 float NdotV = max(dot(N, V), 0.0);
                 float fresnel = pow(1.0 - NdotV, 3.0);
                 float rim = pow(1.0 - NdotV, 2.0);
                 float rough = clamp(uRoughness, 0.06, 1.0);
-                float spec = pow(max(dot(N, H), 0.0), mix(112.0, 12.0, rough)) * mix(1.25, 0.28, rough);
-                float fill = max(dot(N, L2), 0.0) * 0.30;
+                float specBroad = pow(max(dot(N, H), 0.0), mix(26.0, 8.0, rough)) * 0.24;
+                float specTight = pow(max(dot(N, H), 0.0), mix(132.0, 20.0, rough)) * mix(1.12, 0.24, rough);
+                float spec = specBroad + specTight;
+                float fill = max(dot(N, L2), 0.0) * 0.28;
                 float bevelAO = smoothstep(0.0, 0.85, abs(N.z));
 
                 vec3 albedo = mix(uBaseColor, uHiColor, uHighlight);
 
                 if (uMode == 1) {
-                    vec3 deep = vec3(0.46, 0.22, 0.0);
-                    vec3 face = mix(vec3(1.0, 0.71, 0.02), vec3(1.0, 0.32, 0.14), uHighlight * 0.38);
-                    vec3 col = mix(deep, face, 0.28 + 0.72 * (NdotL * 0.82 + bevelAO * 0.34));
-                    col += vec3(1.0, 0.96, 0.82) * spec * 0.75;
-                    col *= mix(0.68, 1.0, bevelAO);
-                    fragColor = vec4(col, 1.0); return;
+                    // Refined sunlit enamel studio shading matching warm amber depth & sculpted cavity AO
+                    vec3 deep = vec3(0.50, 0.21, 0.01);
+                    vec3 face = mix(vec3(1.0, 0.72, 0.06), vec3(1.0, 0.34, 0.14), uHighlight * 0.42);
+                    float lit = clamp(wrap * 0.68 + bevelAO * 0.26 + hemi * 0.18 + fill * 0.22, 0.0, 1.0);
+                    vec3 col = mix(deep, face, lit) * cavityAO;
+                    col += vec3(1.0, 0.90, 0.46) * hemi * 0.11 * bevelAO;
+                    col += vec3(1.0, 0.97, 0.86) * spec * 0.68;
+                    col += vec3(1.0, 0.86, 0.48) * rim * 0.16 * smoothstep(-0.2, 0.8, N.x + N.y);
+                    fragColor = vec4(clamp(col, 0.0, 1.0), 1.0); return;
                 }
                 if (uMode == 2) {
                     float sh = N.x * 0.36 + N.y * 0.24 + fresnel * 0.95 + uTime * 0.14;
@@ -732,8 +919,57 @@ class Digit3DRenderer(
                 }
 
                 // Carbon / default PBR studio
-                vec3 col = albedo * 0.36 + albedo * (NdotL * 0.86 + fill) + vec3(1.0) * spec * (0.50 + uMetalness * 0.45) + vec3(0.74, 0.78, 0.86) * rim * (0.34 + uHighlight * 0.35);
+                vec3 col = albedo * (0.30 + 0.12 * hemi) + albedo * (wrap * 0.86 + fill) + vec3(1.0) * spec * (0.48 + uMetalness * 0.45) + vec3(0.76, 0.80, 0.88) * rim * (0.32 + uHighlight * 0.35);
+                col *= cavityAO;
                 fragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+            }
+        """
+
+        private const val SHADOW_QUAD_VERT = """#version 300 es
+            layout(location = 0) in vec2 aPos;
+            out vec2 vUv;
+            void main() { vUv = aPos * 0.5 + 0.5; gl_Position = vec4(aPos, 0.0, 1.0); }
+        """
+
+        private const val SHADOW_BLUR_FRAG = """#version 300 es
+            precision highp float;
+            in vec2 vUv;
+            uniform sampler2D uTex;
+            uniform vec2 uDir;
+            out vec4 fragColor;
+            void main() {
+                float s = texture(uTex, vUv).a * 0.2042;
+                s += (texture(uTex, vUv + uDir * 1.0).a + texture(uTex, vUv - uDir * 1.0).a) * 0.1802;
+                s += (texture(uTex, vUv + uDir * 2.0).a + texture(uTex, vUv - uDir * 2.0).a) * 0.1238;
+                s += (texture(uTex, vUv + uDir * 3.0).a + texture(uTex, vUv - uDir * 3.0).a) * 0.0663;
+                s += (texture(uTex, vUv + uDir * 4.0).a + texture(uTex, vUv - uDir * 4.0).a) * 0.0276;
+                fragColor = vec4(0.0, 0.0, 0.0, s);
+            }
+        """
+
+        private const val SHADOW_COMP_FRAG = """#version 300 es
+            precision highp float;
+            in vec2 vUv;
+            uniform sampler2D uTex;
+            uniform vec3 uColor;
+            uniform float uStrength;
+            out vec4 fragColor;
+            void main() {
+                // Smooth continuous 8-tap directional ray cast shadow (crisp contact + clean soft tail, zero banding!)
+                float acc = 0.0;
+                float wsum = 0.0;
+                vec2 ray = vec2(0.026, 0.011);
+                for (int i = 0; i < 8; i++) {
+                    float t = float(i) / 7.0;
+                    float w = exp(-t * 2.2);
+                    acc += texture(uTex, vUv + ray * (0.20 + t)).a * w;
+                    wsum += w;
+                }
+                float shadow = acc / max(wsum, 0.001);
+                // Smooth full-screen edge vignette so shadow never touches a screen border
+                float edge = smoothstep(0.0, 0.05, vUv.x) * smoothstep(1.0, 0.95, vUv.x) *
+                    smoothstep(0.0, 0.05, vUv.y) * smoothstep(1.0, 0.95, vUv.y);
+                fragColor = vec4(uColor, clamp(shadow * uStrength * edge, 0.0, 0.56));
             }
         """
 

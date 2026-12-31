@@ -22,6 +22,7 @@ class Digit3DView(
     val renderer: Digit3DRenderer
     private var lastX = 0f
     private var lastY = 0f
+    private var lastMoveMs = 0L
     private var lastDetentDeg = 0f
     private var dragged = false
     private var overlayCovered = false
@@ -83,6 +84,7 @@ class Digit3DView(
                 val dx = event.x - lastX; val dy = event.y - lastY
                 if (abs(dx) > 3f || abs(dy) > 3f) dragged = true
                 lastX = event.x; lastY = event.y
+                lastMoveMs = event.eventTime
                 renderer.spinYaw = (renderer.spinYaw + dx * 0.42f).coerceIn(-165f, 165f)
                 renderer.spinPitch = (renderer.spinPitch + dy * 0.28f).coerceIn(-48f, 48f)
                 renderer.spinVelYaw = dx * 5.2f
@@ -95,6 +97,10 @@ class Digit3DView(
                 return true
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                if (event.eventTime - lastMoveMs > 85L) {
+                    renderer.spinVelYaw = 0f
+                    renderer.spinVelPitch = 0f
+                }
                 renderer.isDragging = false
                 if (!dragged) performClick()
                 return true

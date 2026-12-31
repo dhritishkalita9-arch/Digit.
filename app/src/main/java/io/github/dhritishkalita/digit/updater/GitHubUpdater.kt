@@ -94,8 +94,8 @@ object GitHubUpdater {
     private const val MAX_APK_BYTES = 120L * 1024L * 1024L
 
     fun getCurrentVersionName(context: Context): String = runCatching {
-        context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "1.0.1"
-    }.getOrDefault("1.0.1")
+        context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "1.3.0"
+    }.getOrDefault("1.3.0")
 
     fun checkLatestRelease(context: Context, repoSlug: String): UpdateCheckResult {
         val slug = UpdateVersionComparator.normalizeRepoSlug(repoSlug).ifEmpty { DEFAULT_GITHUB_REPO }

@@ -240,7 +240,7 @@ private fun DigitApp(ui: DigitUiState, vm: DigitViewModel, onBind: (Digit3DView)
 
                 KeypadView(
                     mat, ui.angleUnit, ui.floatingKeypad, ui.scientificExpanded, ui.trayTab,
-                    ui.memoryValue != null, ui.canUndo, ui.canRedo, isCompactH,
+                    ui.memoryValue != null, ui.canUndo, ui.canRedo, isCompactH, this@BoxWithConstraints.maxHeight,
                     vm::onDigit, vm::onDecimal, vm::onOperator, vm::onPercent, vm::onSmartParen, vm::onNegate,
                     vm::onInsertToken, vm::onQuickAction, vm::onBackspace, vm::onClear, vm::clearUnpinnedHistory, vm::onEquals,
                     vm::onUndo, vm::onRedo, vm::onCopy, vm::onPaste, vm::onMemoryAdd, vm::onMemoryRecall,

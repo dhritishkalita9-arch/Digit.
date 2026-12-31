@@ -81,7 +81,7 @@ data class DigitUiState(
     val selectedAppIcon: String = "digit",
     val sessionCount: Int = 1,
     val history: List<HistoryItem> = emptyList(),
-    val appVersion: String = "1.2.0",
+    val appVersion: String = "1.3.0",
     val githubRepo: String = GitHubUpdater.DEFAULT_GITHUB_REPO,
     val autoCheckUpdates: Boolean = true,
     val isCheckingUpdate: Boolean = false,
@@ -284,16 +284,19 @@ class DigitViewModel(
     }
 
     fun onOperator(op: String, view: View? = null) {
-        soundEngine.playOperator()
-        hapticEngine.perform(HapticStyle.OPERATOR, view)
-        pushUndo()
         val s = _state.value
         val base = if (s.justEvaluated) lastEvaluatedInput ?: s.expression else s.expression
-        lastEvaluatedInput = null
         val pos = if (s.justEvaluated) base.length else s.cursor
         val before = base.substring(0, pos)
         val after = base.substring(pos)
         val ops = setOf('+', '−', '-', '×', '*', '÷', '/', '^')
+        if (op == "−" && (before == "−" || (before.length >= 2 && before.last() == '−' && before[before.length - 2] in ops))) {
+            return
+        }
+        soundEngine.playOperator()
+        hapticEngine.perform(HapticStyle.OPERATOR, view)
+        pushUndo()
+        lastEvaluatedInput = null
         val updated: String
         val nextPos: Int
         when {
@@ -607,10 +610,13 @@ class DigitViewModel(
 
     fun onPaste(view: View? = null) {
         val cm = appContext.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        val clip = cm.primaryClip?.getItemAt(0)?.coerceToText(appContext)?.toString()?.trim() ?: return
+        val raw = cm.primaryClip?.getItemAt(0)?.coerceToText(appContext)?.toString() ?: return
+        val clip = raw.replace("\r", "").replace("\n", "").replace("\t", "")
+            .replace("\u00A0", "").replace("\u202F", "").replace('-', '−').trim().take(120)
         if (clip.isEmpty()) return
         soundEngine.playEdit(); hapticEngine.perform(HapticStyle.KEY_CLICK, view)
         pushUndo()
+        lastEvaluatedInput = null
         val s = _state.value
         val base = if (s.justEvaluated) "" else s.expression
         val pos = if (s.justEvaluated) 0 else s.cursor

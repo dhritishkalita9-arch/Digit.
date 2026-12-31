@@ -16,7 +16,7 @@
 
 ## Original Generated Assets
 
-- **3D beveled glyph meshes (`app/src/main/assets/meshes/*.mesh`, `*.edges`):** Generated procedurally via `tools/generate_digit_assets.py` from SIL OFL 1.1 **Big Shoulders Display Black (`900`)** contours using an exact TrueType non-zero winding planar arrangement solver and watertight bevel extrusion.
+- **3D beveled glyph meshes (`app/src/main/assets/meshes/*.mesh`, `*.edges`):** Generated procedurally via `tools/generate_digit_assets.py` from SIL OFL 1.1 **Big Shoulders Display ExtraBold (`800`)** contours using an exact TrueType non-zero winding planar arrangement solver, `1.72` extrusion depth, and smooth 4-step analytical circular-arc CNC bevels.
 - **UI audio (`app/src/main/res/raw/pf_*.ogg`):** 19 curated Playful clips from SoundKit UI (`https://soundza.com/soundkit/ui`), dedicated to the public domain under **CC0 1.0 Universal** (trimmed and encoded to Vorbis `.ogg` for low-latency `SoundPool` playback). Not covered by the MIT repository license where CC0 1.0 already places them in the public domain.
 - **19 GLSL shaders:** Written from scratch in `Digit3DRenderer.kt` with zero external texture files.
 - **App icons (`Sunny Wink` & `Sunny Dark`):** Original Digit. artwork.

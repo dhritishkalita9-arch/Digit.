@@ -409,12 +409,14 @@ fun HistoryLedger(
                             SwipeToDismissBox(
                                 state = ds,
                                 backgroundContent = {
-                                    val swiping = ds.dismissDirection != SwipeToDismissBoxValue.Settled
+                                    val dir = ds.dismissDirection
+                                    val swiping = dir != SwipeToDismissBoxValue.Settled
+                                    val align = if (dir == SwipeToDismissBoxValue.StartToEnd) Alignment.CenterStart else Alignment.CenterEnd
                                     Box(
                                         Modifier.fillMaxSize().clip(RoundedCornerShape(14.dp))
                                             .background(if (swiping) pal.accent.copy(alpha = 0.25f) else Color.Transparent)
                                             .padding(horizontal = 16.dp),
-                                        contentAlignment = Alignment.CenterEnd
+                                        contentAlignment = align
                                     ) {
                                         if (swiping) Icon(CalcIcons.Trash, contentDescription = null, tint = pal.accent, modifier = Modifier.size(18.dp))
                                     }

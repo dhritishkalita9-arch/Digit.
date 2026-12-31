@@ -10,11 +10,11 @@
 
 **A clean, from-scratch 3D Android calculator built with Kotlin, Jetpack Compose, OpenGL ES 3.0, Big Shoulders Display, Schibsted Grotesk, Google Sans Code, and `BigDecimal`.**
 
-[![Version](https://img.shields.io/badge/version-v1.2.0-FFB200?style=flat-square&labelColor=1C202A)](https://github.com/dhritishkalita9-arch/Digit./releases/tag/v1.2.0)
+[![Version](https://img.shields.io/badge/version-v1.3.0-FFB200?style=flat-square&labelColor=1C202A)](https://github.com/dhritishkalita9-arch/Digit./releases/tag/v1.3.0)
 [![Platform](https://img.shields.io/badge/Android-8.0%2B%20(API%2026--35)-3DDC84?style=flat-square&labelColor=1C202A)](https://developer.android.com/)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?style=flat-square&labelColor=1C202A)](https://kotlinlang.org/)
 [![UI](https://img.shields.io/badge/UI-Compose%20%2B%20OpenGL%20ES%203.0-4285F4?style=flat-square&labelColor=1C202A)](https://developer.android.com/compose)
-[![APK Size](https://img.shields.io/badge/APK-3.84%20MB-00C2A8?style=flat-square&labelColor=1C202A)](https://github.com/dhritishkalita9-arch/Digit./releases/tag/v1.2.0)
+[![APK Size](https://img.shields.io/badge/APK-4.54%20MB-00C2A8?style=flat-square&labelColor=1C202A)](https://github.com/dhritishkalita9-arch/Digit./releases/tag/v1.3.0)
 [![Tests](https://img.shields.io/badge/tests-44%2F44%20passing-34C759?style=flat-square&labelColor=1C202A)](#testing--verification)
 [![License](https://img.shields.io/badge/License-MIT-EAEAEA?style=flat-square&labelColor=1C202A)](LICENSE)
 
@@ -26,7 +26,7 @@
 
 ## Screenshots
 
-Store showcase cards rendered in **Swiss Grid Bold** (`1080×1920`, zero Apple bezels) from live **`moto_g54_5G`** captures running **Digit. `v1.2.0`**:
+Store showcase cards rendered in **Swiss Grid Bold** (`1080×1920`, zero Apple bezels) from live **`moto_g54_5G`** captures running **Digit. `v1.3.0`**:
 
 <div align="center">
 <table>
@@ -38,7 +38,7 @@ Store showcase cards rendered in **Swiss Grid Bold** (`1080×1920`, zero Apple b
   <tr>
     <td align="center"><img src="assets/store/04-history.png" width="230" alt="Digit. — History that matches." /></td>
     <td align="center"><img src="assets/store/05-settings.png" width="230" alt="Digit. — Playful sound. Tuned down to the ms." /></td>
-    <td align="center"><img src="assets/store/06-index.png" width="230" alt="Digit. — 3.84 MB index and specs" /></td>
+    <td align="center"><img src="assets/store/06-index.png" width="230" alt="Digit. — 4.54 MB index and specs" /></td>
   </tr>
 </table>
 </div>
@@ -66,15 +66,15 @@ Store showcase cards rendered in **Swiss Grid Bold** (`1080×1920`, zero Apple b
 
 ## Overview
 
-**Digit.** is a lightweight (**3.84 MB** signed release APK), pure-DEX Android calculator pairing three **100% SIL OFL 1.1** typefaces — **Big Shoulders Display Black** (tall sculpted 3D numerals), **Schibsted Grotesk** (editorial UI & Settings), and **Google Sans Code** (crisp tabular expression tape & keypad) — with **19 curated SoundKit UI Playful** clips (CC0 1.0 Public Domain), bouncy multi-beat hardware haptics, **19 pure-GLSL procedural materials**, zero analytics, zero ads, and zero native `.so` bloat.
+**Digit.** is a lightweight (**4.54 MB** signed release APK), pure-DEX Android calculator pairing three **100% SIL OFL 1.1** typefaces — **Big Shoulders Display ExtraBold** (deep, sculpted 3D numerals with seamless directional studio shadows), **Schibsted Grotesk** (editorial UI & Settings), and **Google Sans Code** (crisp tabular expression tape & keypad) — with **19 curated SoundKit UI Playful** clips (CC0 1.0 Public Domain), bouncy multi-beat hardware haptics, **19 pure-GLSL procedural materials**, zero analytics, zero ads, and zero native `.so` bloat.
 
 | Metric | Value |
 | :--- | :--- |
 | **Package ID** | `io.github.dhritishkalita.digit` |
-| **Version** | `1.2.0` (`versionCode = 103`) |
-| **Release APK Size** | `4,029,702` bytes (`3.84 MB`) |
+| **Version** | `1.3.0` (`versionCode = 104`) |
+| **Release APK Size** | `4,762,226` bytes (`4.54 MB`) |
 | **Min / Target / Compile SDK** | API `26` / `35` / `35` |
-| **3D Assets** | `30` watertight `DGT1` `.mesh` + `30` `.edges` (`1,871.4 KB`) |
+| **3D Assets** | `30` refined `DGT1` `.mesh` + `30` `.edges` (`2,583.5 KB`) |
 | **Audio Assets** | `19` CC0 1.0 SoundKit UI Playful `.ogg` clips (`115.5 KB`) |
 | **Typography** | `11` static SIL OFL 1.1 `.ttf` weights across 3 families |
 | **Native `.so` / `.ktx` / `.mp4` Bloat** | `0` |
@@ -112,7 +112,7 @@ Store showcase cards rendered in **Swiss Grid Bold** (`1080×1920`, zero Apple b
 
 ## Installation
 
-Download the signed **`v1.2.0`** APK from [GitHub Releases](https://github.com/dhritishkalita9-arch/Digit./releases/tag/v1.2.0) and install on Android 8.0+ (OpenGL ES 3.0 required). Existing `v1.0.1` / `v1.1.0` installs can update directly via **Settings → Updates → Check for Updates**.
+Download the signed **`v1.3.0`** APK from [GitHub Releases](https://github.com/dhritishkalita9-arch/Digit./releases/tag/v1.3.0) and install on Android 8.0+ (OpenGL ES 3.0 required). Existing `v1.0.1` / `v1.1.0` / `v1.2.0` installs can update directly via **Settings → Updates → Check for Updates**.
 
 **Release Certificate Fingerprint (SHA-256):**
 ```
@@ -144,9 +144,9 @@ Set `DIGIT_KEYSTORE_PATH`, `DIGIT_KEYSTORE_PASSWORD`, `DIGIT_KEY_ALIAS`, and `DI
 ## Testing & Verification
 
 - **Unit Tests:** **`44/44` JUnit 5 passing** (`CalcMathEngineTest`: `39/39`, `UpdateVersionComparatorTest`: `5/5`, `0` failures, `0` errors).
-- **3D Mesh QA:** **`30/30` watertight** (`gap=0.0000`, `degen=0`, `flip=0`, `badN=0`, `vol>0`, `1,871.4 KB` total).
+- **3D Mesh QA:** **`30/30` watertight** (`depth=1.72`, 4-step smooth bevels, `degen=0`, `flip=0`, `badN=0`, `vol>0`, `2,583.5 KB` total).
 - **APK Audit:** `30` `.mesh`, `30` `.edges`, `19` `.ogg`, `11` `.ttf`, `0` `.ktx`, `0` `.mp4`, `0` `.so`, `1` `classes.dex`.
-- **On-Device Check (`moto_g54_5G`):** Cold launch `800 ms`, verified `0`, `5.6`, `512` (Aurora + Crosshatch), `−3`, `ERROR`, `(5)` tray, Settings previews, dynamic History, and `0` `DigitGL`/crash entries in `logcat`.
+- **On-Device Check (`moto_g54_5G`):** Cold launch `882 ms`, verified seamless `50/50` ratio, `0°` resting pose, directional studio shadows on light themes, `Solar Amber 0`, `5.6`, `512`, `SCI` tray, dynamic History, Settings previews, `Aurora`, and `0` `DigitGL`/crash entries in `logcat`.
 
 ---
 

@@ -72,6 +72,7 @@ fun KeypadView(
     canUndo: Boolean,
     canRedo: Boolean,
     compactHeight: Boolean = false,
+    availableHeight: Dp = 800.dp,
     onDigit: (String, View) -> Unit,
     onDecimal: (View) -> Unit,
     onOperator: (String, View) -> Unit,
@@ -98,13 +99,32 @@ fun KeypadView(
 ) {
     val view = LocalView.current
     val isDark = material.isDarkBackdrop
-    val keyH: Dp = if (compactHeight) 42.dp else 56.dp
-    val sciH: Dp = if (compactHeight) 31.dp else 36.dp
-    val gap: Dp = if (compactHeight) 4.dp else 6.dp
+    val targetPitch = if (compactHeight) 46.dp else (availableHeight * if (scientificExpanded) 0.066f else 0.0908f)
+    val gapTarget: Dp = if (compactHeight) 4.dp else (targetPitch * 0.13f).coerceIn(5.dp, 13.dp)
+    val keyHTarget: Dp = if (compactHeight) 42.dp else (targetPitch - gapTarget).coerceIn(46.dp, 86.dp)
+    val bottomPadTarget: Dp = if (compactHeight) 4.dp else (availableHeight * 0.034f).coerceIn(6.dp, 38.dp)
+
+    val keyH by animateDpAsState(
+        targetValue = keyHTarget,
+        animationSpec = spring(dampingRatio = 0.78f, stiffness = 460f),
+        label = "keyH"
+    )
+    val gap by animateDpAsState(
+        targetValue = gapTarget,
+        animationSpec = spring(dampingRatio = 0.78f, stiffness = 460f),
+        label = "keyGap"
+    )
+    val sciH: Dp = if (compactHeight) 30.dp else (availableHeight * 0.036f).coerceIn(32.dp, 38.dp)
+    val numSp = (keyHTarget.value * 0.39f).coerceIn(22f, 34f).sp
+    val opSp = (keyHTarget.value * 0.43f).coerceIn(24f, 38f).sp
+    val clearSp = (keyHTarget.value * 0.36f).coerceIn(20f, 31f).sp
+    val secSp = (keyHTarget.value * 0.29f).coerceIn(18f, 25f).sp
+    val iconSize = (keyHTarget.value * 0.34f).coerceIn(21f, 29f).dp
 
     val tileBg = if (isDark) Color.White.copy(alpha = 0.085f) else Color.Black.copy(alpha = 0.065f)
     val tileBorder = if (isDark) Color.White.copy(alpha = 0.11f) else Color.Black.copy(alpha = 0.09f)
     val sciBg = if (isDark) Color.White.copy(alpha = 0.095f) else Color.Black.copy(alpha = 0.075f)
+    val topFnFg = material.primaryText.copy(alpha = if (isDark) 0.66f else 0.56f)
     val accent = material.equalsColor.let { eq ->
         if (!isDark && eq.luminance() > 0.72f) material.primaryText
         else if (isDark && eq.luminance() < 0.22f) material.operatorColor
@@ -144,7 +164,7 @@ fun KeypadView(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = if (compactHeight) 4.dp else 10.dp),
+            .padding(start = 20.dp, end = 20.dp, top = if (compactHeight) 2.dp else 4.dp, bottom = bottomPadTarget),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         // Minimal floating left-aligned double-chevron pill above C (tap or swipe up/down for tray, left/right to cycle 3D themes!)
@@ -176,14 +196,14 @@ fun KeypadView(
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(999.dp))
-                    .background(if (scientificExpanded) accent.copy(alpha = 0.16f) else material.primaryText.copy(alpha = 0.06f))
+                    .background(if (scientificExpanded) accent.copy(alpha = 0.16f) else material.primaryText.copy(alpha = 0.045f))
                     .border(
                         1.dp,
-                        if (scientificExpanded) accent.copy(alpha = 0.45f) else material.primaryText.copy(alpha = 0.10f),
+                        if (scientificExpanded) accent.copy(alpha = 0.45f) else material.primaryText.copy(alpha = 0.08f),
                         RoundedCornerShape(999.dp)
                     )
                     .clickable { onToggleScientific(view) }
-                    .padding(horizontal = 11.dp, vertical = 5.dp)
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
                     .semantics {
                         role = Role.Button
                         contentDescription = if (scientificExpanded) "Hide extra tools" else "Show scientific and quick tools"
@@ -224,10 +244,10 @@ fun KeypadView(
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = 10.sp,
                     letterSpacing = 0.8.sp,
-                    color = if (angleUnit == AngleUnit.RAD) onAccent else material.primaryText.copy(alpha = 0.74f),
+                    color = onAccent,
                     modifier = Modifier
                         .clip(RoundedCornerShape(999.dp))
-                        .background(if (angleUnit == AngleUnit.RAD) accent else material.primaryText.copy(alpha = 0.08f))
+                        .background(accent)
                         .clickable { onToggleAngle(view) }
                         .padding(horizontal = 8.dp, vertical = 4.dp)
                 )
@@ -329,38 +349,38 @@ fun KeypadView(
         Spacer(Modifier.height(if (compactHeight) 2.dp else 4.dp))
 
         KeyRow(gap) {
-            DigitKey("C", null, material.primaryText.copy(alpha = 0.84f), keyBg, keyBorder, keyH, 28.sp, "Clear", { onClear(view) }, { onClearHistory(view) }, Modifier.weight(1f))
-            DigitKey("%", null, material.primaryText.copy(alpha = 0.84f), keyBg, keyBorder, keyH, 22.sp, "Percent", { onPercent(view) }, null, Modifier.weight(1f))
-            DigitKey(null, CalcIcons.Backspace, material.primaryText.copy(alpha = 0.84f), keyBg, keyBorder, keyH, 22.sp, "Backspace", { onBackspace(view) }, { onClear(view) }, Modifier.weight(1f))
-            DigitKey("÷", null, opFg, opBg, keyBorder, keyH, 32.sp, "Divide", { onOperator("÷", view) }, null, Modifier.weight(1f))
+            DigitKey("C", null, topFnFg, keyBg, keyBorder, keyH, clearSp, iconSize, "Clear", { onClear(view) }, { onClearHistory(view) }, Modifier.weight(1f))
+            DigitKey("%", null, topFnFg, keyBg, keyBorder, keyH, secSp, iconSize, "Percent", { onPercent(view) }, null, Modifier.weight(1f))
+            DigitKey(null, CalcIcons.Backspace, topFnFg, keyBg, keyBorder, keyH, secSp, iconSize, "Backspace", { onBackspace(view) }, { onClear(view) }, Modifier.weight(1f))
+            DigitKey("÷", null, opFg, opBg, keyBorder, keyH, opSp, iconSize, "Divide", { onOperator("÷", view) }, null, Modifier.weight(1f))
         }
         Spacer(Modifier.height(gap))
         KeyRow(gap) {
-            DigitKey("7", null, material.primaryText, keyBg, keyBorder, keyH, 30.sp, "7", { onDigit("7", view) }, null, Modifier.weight(1f))
-            DigitKey("8", null, material.primaryText, keyBg, keyBorder, keyH, 30.sp, "8", { onDigit("8", view) }, null, Modifier.weight(1f))
-            DigitKey("9", null, material.primaryText, keyBg, keyBorder, keyH, 30.sp, "9", { onDigit("9", view) }, null, Modifier.weight(1f))
-            DigitKey("×", null, opFg, opBg, keyBorder, keyH, 32.sp, "Multiply", { onOperator("×", view) }, null, Modifier.weight(1f))
+            DigitKey("7", null, material.primaryText, keyBg, keyBorder, keyH, numSp, iconSize, "7", { onDigit("7", view) }, null, Modifier.weight(1f))
+            DigitKey("8", null, material.primaryText, keyBg, keyBorder, keyH, numSp, iconSize, "8", { onDigit("8", view) }, null, Modifier.weight(1f))
+            DigitKey("9", null, material.primaryText, keyBg, keyBorder, keyH, numSp, iconSize, "9", { onDigit("9", view) }, null, Modifier.weight(1f))
+            DigitKey("×", null, opFg, opBg, keyBorder, keyH, opSp, iconSize, "Multiply", { onOperator("×", view) }, null, Modifier.weight(1f))
         }
         Spacer(Modifier.height(gap))
         KeyRow(gap) {
-            DigitKey("4", null, material.primaryText, keyBg, keyBorder, keyH, 30.sp, "4", { onDigit("4", view) }, null, Modifier.weight(1f))
-            DigitKey("5", null, material.primaryText, keyBg, keyBorder, keyH, 30.sp, "5", { onDigit("5", view) }, null, Modifier.weight(1f))
-            DigitKey("6", null, material.primaryText, keyBg, keyBorder, keyH, 30.sp, "6", { onDigit("6", view) }, null, Modifier.weight(1f))
-            DigitKey("−", null, opFg, opBg, keyBorder, keyH, 32.sp, "Subtract", { onOperator("−", view) }, null, Modifier.weight(1f))
+            DigitKey("4", null, material.primaryText, keyBg, keyBorder, keyH, numSp, iconSize, "4", { onDigit("4", view) }, null, Modifier.weight(1f))
+            DigitKey("5", null, material.primaryText, keyBg, keyBorder, keyH, numSp, iconSize, "5", { onDigit("5", view) }, null, Modifier.weight(1f))
+            DigitKey("6", null, material.primaryText, keyBg, keyBorder, keyH, numSp, iconSize, "6", { onDigit("6", view) }, null, Modifier.weight(1f))
+            DigitKey("−", null, opFg, opBg, keyBorder, keyH, opSp, iconSize, "Subtract", { onOperator("−", view) }, null, Modifier.weight(1f))
         }
         Spacer(Modifier.height(gap))
         KeyRow(gap) {
-            DigitKey("1", null, material.primaryText, keyBg, keyBorder, keyH, 30.sp, "1", { onDigit("1", view) }, null, Modifier.weight(1f))
-            DigitKey("2", null, material.primaryText, keyBg, keyBorder, keyH, 30.sp, "2", { onDigit("2", view) }, null, Modifier.weight(1f))
-            DigitKey("3", null, material.primaryText, keyBg, keyBorder, keyH, 30.sp, "3", { onDigit("3", view) }, null, Modifier.weight(1f))
-            DigitKey("+", null, opFg, opBg, keyBorder, keyH, 32.sp, "Add", { onOperator("+", view) }, null, Modifier.weight(1f))
+            DigitKey("1", null, material.primaryText, keyBg, keyBorder, keyH, numSp, iconSize, "1", { onDigit("1", view) }, null, Modifier.weight(1f))
+            DigitKey("2", null, material.primaryText, keyBg, keyBorder, keyH, numSp, iconSize, "2", { onDigit("2", view) }, null, Modifier.weight(1f))
+            DigitKey("3", null, material.primaryText, keyBg, keyBorder, keyH, numSp, iconSize, "3", { onDigit("3", view) }, null, Modifier.weight(1f))
+            DigitKey("+", null, opFg, opBg, keyBorder, keyH, opSp, iconSize, "Add", { onOperator("+", view) }, null, Modifier.weight(1f))
         }
         Spacer(Modifier.height(gap))
         KeyRow(gap) {
-            DigitKey("0", null, material.primaryText, keyBg, keyBorder, keyH, 30.sp, "0", { onDigit("0", view) }, null, Modifier.weight(1f))
-            DigitKey(".", null, material.primaryText, keyBg, keyBorder, keyH, 32.sp, "Decimal", { onDecimal(view) }, null, Modifier.weight(1f))
-            DigitKey("+/−", null, material.primaryText, keyBg, keyBorder, keyH, 21.sp, "Plus minus", { onNegate(view) }, null, Modifier.weight(1f))
-            DigitKey("=", null, eqFg, eqBg, Color.Transparent, keyH, 34.sp, "Equals", { onEquals(view) }, null, Modifier.weight(1f))
+            DigitKey("0", null, material.primaryText, keyBg, keyBorder, keyH, numSp, iconSize, "0", { onDigit("0", view) }, null, Modifier.weight(1f))
+            DigitKey(".", null, material.primaryText, keyBg, keyBorder, keyH, opSp, iconSize, "Decimal", { onDecimal(view) }, null, Modifier.weight(1f))
+            DigitKey("+/−", null, material.primaryText, keyBg, keyBorder, keyH, secSp, iconSize, "Plus minus", { onNegate(view) }, null, Modifier.weight(1f))
+            DigitKey("=", null, eqFg, eqBg, Color.Transparent, keyH, opSp, iconSize, "Equals", { onEquals(view) }, null, Modifier.weight(1f))
         }
     }
 }
@@ -410,7 +430,7 @@ private fun ToolChip(
 @Composable
 private fun DigitKey(
     label: String?, icon: ImageVector?, color: Color, bg: Color, border: Color,
-    height: Dp, fontSize: TextUnit, desc: String,
+    height: Dp, fontSize: TextUnit, iconSize: Dp, desc: String,
     onClick: () -> Unit, onLongClick: (() -> Unit)?, modifier: Modifier
 ) {
     val src = remember { MutableInteractionSource() }
@@ -436,7 +456,7 @@ private fun DigitKey(
                 letterSpacing = 0.0.sp
             )
         } else if (icon != null) {
-            Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(25.dp))
+            Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(iconSize))
         }
     }
 }
